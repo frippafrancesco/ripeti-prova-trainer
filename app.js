@@ -1,7 +1,6 @@
 // Prova del trainer: schermata iniziale, scheda dell'esercizio, allenamento guidato, riepilogo.
-// La lat machine è disegnata in grafica A (scena-a.js), squat e panca con la figura di profilo (figura.js).
-import { creaFigura, nuovoSvg } from './figura.js';
-import { creaScenaLat, PARTI_LAT, intensitaLat } from './scena-a.js';
+// I tre esercizi sono disegnati in grafica A (scena-a.js): stesso manichino, stessa luce, stessa resa.
+import { creaScenaA, PARTI, intensitaLat } from './scena-a.js';
 import * as V from './voce.js';
 import { FRASI } from './frasi.js';
 
@@ -26,7 +25,6 @@ const ESERCIZI = [
     ritmo: 'Tira in 2 secondi, fermati 1 al petto, risali in 3.',
     muscoli: ['Dorsali', 'Bicipiti'],
     indicazioni: ['Petto in fuori, spalle basse', 'Tira la sbarra al petto alto', 'Risali piano, senza dondolare'],
-    preparazione: ['Trova la lat machine.', 'Regola il fermo sulle cosce.', 'Scegli un peso leggero.'],
   },
   {
     id: 'squat', nome: 'Squat a corpo libero', attrezzo: 'Corpo libero', zona: 'gambe e glutei',
@@ -34,15 +32,13 @@ const ESERCIZI = [
     ritmo: 'Scendi in 3 secondi, fermati 1 in basso, risali in 2.',
     muscoli: ['Quadricipiti', 'Glutei'],
     indicazioni: ['Fianchi indietro, come per sederti', 'Ginocchia in linea con le punte', 'Petto in fuori, schiena dritta'],
-    preparazione: ['Ti basta uno spazio libero di due passi.', 'Piedi larghi come le spalle, punte appena in fuori.'],
   },
   {
     id: 'panca', nome: 'Panca con manubri', attrezzo: 'Panca e manubri', zona: 'petto e braccia',
-    tempo: { a: 3, pa: 1, b: 2, pb: 0 }, fasi: ['Scendi piano', 'Spingi'], spinta: 'b', miniatura: 0.12,
+    tempo: { a: 3, pa: 1, b: 2, pb: 0 }, fasi: ['Scendi piano', 'Spingi'], spinta: 'b', miniatura: 0.15,
     ritmo: 'Scendi in 3 secondi, fermati 1 vicino al petto, spingi in 2.',
     muscoli: ['Pettorali', 'Tricipiti', 'Deltoidi anteriori'],
     indicazioni: ['Piedi a terra, schiena appoggiata', 'Gomiti a 45 gradi dal busto', 'Scendi piano fino al petto'],
-    preparazione: ['Trova una panca piana e due manubri leggeri.', 'Siediti con i manubri sulle cosce, poi sdraiati.', 'Piedi ben appoggiati a terra.'],
   },
 ];
 
@@ -97,11 +93,23 @@ function posaAnteprima(es, t) {
   return posaAlTempo({ tempo: { a: a * 1.3, pa, b: b * 1.3, pb: 1.2 } }, t);
 }
 
-// Lat machine: scena A ('prepara' = macchina intera con i bollini, 'serie' = inquadratura stretta).
-// Squat e panca: figura di profilo. Tutti rispondono ad aggiorna(d, sforzo, { muscoli }).
-function creaDisegno(svg, es, modo = 'serie') {
-  if (es.id === 'lat') return creaScenaLat(svg, { modo, parti: modo === 'prepara' ? PARTI_LAT : null });
-  return creaFigura(svg, es.id);
+// Scena A dell'esercizio: 'prepara' = scena intera con i bollini numerati, 'serie' = inquadratura sul gesto.
+// rapporto = altezza / larghezza del riquadro, così il disegno lo riempie. Risponde ad aggiorna(d, sforzo, { muscoli }).
+function creaDisegno(svg, es, modo = 'serie', rapporto = 5 / 6) {
+  return creaScenaA(svg, es.id, { modo, parti: modo === 'prepara' ? PARTI[es.id] : null, rapporto });
+}
+function nuovoSvg(classe) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', classe);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  return svg;
+}
+// Altezza / larghezza di un svg già in pagina (se non è ancora disposto, un valore di riserva).
+function rapportoDi(svg, riserva = 1.2) {
+  const b = svg.getBoundingClientRect();
+  return b.width > 10 && b.height > 10 ? b.height / b.width : riserva;
 }
 
 // ---------- Un solo ciclo di animazione per tutta la pagina ----------
@@ -225,10 +233,10 @@ function apriDettaglio(i) {
   const ind = $('det-indicazioni');
   svuota(ind);
   for (const c of es.indicazioni) ind.append(h('li', {}, c));
-  const fig = creaDisegno($('det-svg'), es, 'serie');
+  mostra('dettaglio'); // prima si mostra la scheda, così il riquadro ha già le sue misure
+  const fig = creaDisegno($('det-svg'), es, 'serie', rapportoDi($('det-svg'), 5 / 6));
   dettaglio = { es, fig, t: 0, fase: -1, gira: true };
   aggiornaPlay();
-  mostra('dettaglio');
   anima(animaDettaglio);
   $('det-indietro').focus({ preventScroll: true });
 }
@@ -275,7 +283,7 @@ async function schermoAcceso(on) {
 const A = {
   attivo: false, percorso: [], i: 0, t: 0, t0: 0, pausa: false,
   tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0, ta: 0,
-  figura: null, figuraId: '', termina: 0, cache: {},
+  figura: null, figuraId: '', rapporto: 0, ultima: null, termina: 0, cache: {},
 };
 
 function costruisciPercorso() {
@@ -301,7 +309,7 @@ function inizia() {
   schermoAcceso(true);
   Object.assign(A, {
     attivo: true, percorso: costruisciPercorso(), i: 0, t: 0, t0: Date.now(), pausa: false,
-    tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0, ta: 0, figuraId: '', termina: 0, cache: {},
+    tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0, ta: 0, figuraId: '', rapporto: 0, ultima: null, termina: 0, cache: {},
   });
   testo($('btn-termina'), 'Termina');
   document.body.classList.remove('in-pausa');
@@ -310,14 +318,33 @@ function inizia() {
   anima(passo);
 }
 
+// Il disegno dell'allenamento si rifà quando cambia esercizio o modo, o quando il riquadro cambia forma.
 function figuraPer(es, d = 0, modo = 'serie', muscoli = true) {
-  const chiave = es.id === 'lat' ? `lat:${modo}` : es.id;
-  if (A.figuraId !== chiave) {
-    A.figura = creaDisegno($('all-svg'), es, modo);
+  const chiave = `${es.id}:${modo}`;
+  const r = rapportoDi($('all-svg'));
+  if (A.figuraId !== chiave || Math.abs(r - A.rapporto) > 0.04) {
+    A.figura = creaDisegno($('all-svg'), es, modo, r);
     A.figuraId = chiave;
+    A.rapporto = r;
+    A.figuraEs = es;
+    A.figuraModo = modo;
   }
-  A.figura.aggiorna(d, 0.75, { muscoli });
+  aggiornaFigura(d, 0.75, { muscoli });
 }
+function aggiornaFigura(d, sf, opz) {
+  A.ultima = [d, sf, opz];
+  A.figura.aggiorna(d, sf, opz);
+}
+// Telefono girato, finestra ridimensionata, legenda che compare: il disegno si adatta al nuovo riquadro.
+new ResizeObserver(() => {
+  if (!A.attivo || !A.figura || !A.ultima) return;
+  const r = rapportoDi($('all-svg'));
+  if (Math.abs(r - A.rapporto) <= 0.04) return;
+  const [d, sf, opz] = A.ultima;
+  A.figuraId = '';
+  figuraPer(A.figuraEs, d, A.figuraModo, opz.muscoli);
+  aggiornaFigura(d, sf, opz);
+}).observe($('all-svg'));
 
 function annuncia(t) { testo($('annuncio'), t); }
 
@@ -328,11 +355,13 @@ function impostaRighe(righe) {
 }
 
 // Legenda numerata sotto il disegno: stessi numeri dei bollini, nome della parte e cosa farne.
-function impostaLegenda(parti) {
+function impostaLegenda(parti, idEs = '') {
   const ol = $('all-legenda');
   svuota(ol);
   ol.hidden = !parti;
-  document.querySelector('.allenamento').classList.toggle('con-legenda', !!parti);
+  const sez = document.querySelector('.allenamento');
+  sez.classList.toggle('con-legenda', !!parti);
+  sez.dataset.esercizio = parti ? idEs : '';
   if (!parti) return;
   parti.forEach((p, i) => ol.append(h('li', {},
     h('span', { class: 'leg-n', 'aria-hidden': 'true' }, String(i + 1)),
@@ -363,14 +392,13 @@ function entra() {
   testo($('btn-salta'), s.tipo === 'prepara' ? 'Salta esercizio' : 'Salta la serie');
 
   if (s.tipo === 'prepara') {
+    impostaLegenda(PARTI[es.id], es.id); // prima la legenda: cambia l'altezza del riquadro del disegno
     figuraPer(es, 0, 'prepara', false);
     testo($('all-serie'), `Esercizio ${s.es + 1} di ${ESERCIZI.length}`);
     testo($('all-numero'), '');
     testo($('all-fase'), 'Prepara l’attrezzo');
     testo($('all-conta'), '');
     testo($('all-indicazione'), 'Quando sei pronto, tocca «Inizia la serie».');
-    if (es.id === 'lat') impostaLegenda(PARTI_LAT);
-    else impostaRighe(es.preparazione);
     V.parla('prep_' + es.id);
     annuncia(`${es.nome}: prepara l'attrezzo.`);
   } else if (s.tipo === 'conto') {
@@ -459,10 +487,10 @@ function disegna(s) {
   const es = ESERCIZI[s.es];
   const C = A.cache;
   if (s.tipo === 'prepara') {
-    // Il gesto in anteprima, lento e in ciclo; nella lat machine i muscoli restano spenti
-    // perché sul disegno parlano i bollini delle parti.
+    // Il gesto in anteprima, lento e in ciclo; i muscoli restano spenti
+    // perché sul disegno parlano i bollini numerati.
     const p = posaAnteprima(es, A.ta);
-    A.figura.aggiorna(p.d, sforzo(es, p), { muscoli: es.id !== 'lat' });
+    aggiornaFigura(p.d, sforzo(es, p), { muscoli: false });
     testo($('all-fase'), 'Prepara l’attrezzo');
   } else if (s.tipo === 'conto') {
     const resto = Math.max(0, s.durata - A.t);
@@ -473,7 +501,7 @@ function disegna(s) {
     const c = ciclo(es);
     const tt = Math.min(A.t, s.durata - 1e-4);
     const p = posaAlTempo(es, tt);
-    A.figura.aggiorna(p.d, sforzo(es, p));
+    aggiornaFigura(p.d, sforzo(es, p), { muscoli: true });
     // Ripetizioni fatte davvero (la voce dice il numero quando la ripetizione finisce);
     // la tacca accesa nel colore della fase è quella in corso.
     const fatte = Math.min(PROGRAMMA.ripetizioni, Math.floor(A.t / c + 1e-6));

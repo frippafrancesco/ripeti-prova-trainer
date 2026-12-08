@@ -54,6 +54,8 @@ const TONI_A = {
   piastra: ['#8A9099', '#555A62', '#2B2E33', '#40444A'],
   perno: ['#FFE6B3', '#FFB547', '#B5700F', '#D88D26'],
   carrucola: ['#FFFFFF', '#BFC5CD', '#4C5159', '#8D939C'],
+  manubrio: ['#7D838D', '#4A4E56', '#1E2024', '#33363C'],
+  tappetino: ['#47505C', '#323840', '#1C1F24', '#2A2F36'],
 };
 export const ACCENTO_A = '#FFB547';
 

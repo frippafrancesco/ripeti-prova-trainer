@@ -29,22 +29,11 @@
 /* Colori della scena: l'accento cambia con la fase dell'allenamento, il resto no. */
 body {
   --accento: var(--ambra);
-  --palco: #24272C; /* fondo dietro le figure di profilo: serve anche all'alone degli arti vicini */
-  --figura: #E6E0D8;
+  --palco: #24272C; /* fondo dei riquadri con il disegno (home e scheda) */
   --testo: var(--chiaro);
   --testo-2: var(--chiaro-2);
-  --muscolo: var(--ambra);
   --traccia: rgb(236 231 224 / .14);
   --numero: rgb(236 231 224 / .07);
-  --attrezzo: #6E747E;
-  --imbottitura: #4A4F58;
-  --ferro: #9097A1;
-  --ferro-chiaro: #5C626C;
-  --cavo: #A3A9B1;
-  --tappetino: #30343A;
-  --guida: #5E646E;
-  --pavimento: #383C43;
-  --perno: var(--ambra);
 }
 body[data-fase="prepara"], body[data-fase="conto"] { --accento: var(--ambra); }
 body[data-fase="serie"] { --accento: var(--corallo); }
@@ -207,32 +196,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .indicazioni li::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: var(--ambra); transform: translateY(-4px); }
 #btn-inizia-det { width: 100%; margin-top: 28px; }
 
-/* ---------- Figura di profilo (SVG, figura.js) ---------- */
+/* ---------- Disegni degli esercizi (SVG in grafica A, scena-a.js) ---------- */
 .figura-svg { overflow: hidden; }
-.figura-svg .arto { stroke: var(--figura); stroke-linecap: round; fill: none; }
-.figura-svg .alone { stroke: var(--palco); stroke-linecap: round; fill: none; }
-.figura-svg .corpo { fill: var(--figura); }
-.figura-svg .strato-lontano { opacity: .42; }
-.figura-svg .muscolo { fill: var(--muscolo); stroke: var(--muscolo); stroke-linecap: round; opacity: var(--sforzo, .85); }
-.figura-svg path.muscolo, .figura-svg circle.muscolo { stroke-width: 0; }
-.figura-svg line.muscolo { fill: none; }
-.figura-svg .telaio { stroke: var(--attrezzo); stroke-linecap: round; fill: none; }
-.figura-svg .imbottitura { fill: var(--imbottitura); }
-.figura-svg .peso { fill: var(--ferro); }
-.figura-svg .peso-anello { fill: none; stroke: var(--ferro-chiaro); stroke-width: 1.6; }
-.figura-svg .mozzo { fill: var(--ferro-chiaro); }
-.figura-svg .mozzo-scuro { fill: var(--attrezzo); }
-.figura-svg .piastra { fill: var(--ferro); }
-.figura-svg .perno { fill: var(--perno); }
-.figura-svg .cavo { stroke: var(--cavo); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
-.figura-svg .puleggia { fill: var(--palco); stroke: var(--attrezzo); stroke-width: 2.6; }
-.figura-svg .sbarra { stroke: var(--ferro); stroke-width: 4; stroke-linecap: round; }
-.figura-svg .tappetino { fill: var(--tappetino); }
-.figura-svg .guida { stroke: var(--guida); stroke-width: 1.4; stroke-dasharray: 2 5; stroke-linecap: round; }
-.figura-svg .pavimento { stroke: var(--pavimento); stroke-width: 2; }
-body[data-fase="recupero"] .all-palco .muscolo { opacity: 0; }
 
-/* ---------- Lat machine in grafica A (scena-a.js): bollini sulle parti ---------- */
+/* Bollini numerati di «Prepara l'attrezzo» */
 .a-alone { fill: rgb(255 181 71 / .16); stroke: rgb(255 181 71 / .55); stroke-width: 1; }
 .a-punto { fill: var(--ambra); }
 .a-filo { fill: none; stroke: var(--ambra); stroke-width: 1.1; }
@@ -334,6 +301,8 @@ body:not([data-fase="serie"]) .tacche { display: none; }
 @media (max-width: 959px) {
   .allenamento.con-legenda { overflow-y: auto; overscroll-behavior: contain; grid-template-rows: auto auto auto; }
   .allenamento.con-legenda .all-palco { height: clamp(320px, 58vh, 520px); }
+  /* La panca è larga e bassa: riquadro meno alto, così la legenda sale. */
+  .allenamento.con-legenda[data-esercizio="panca"] .all-palco { height: clamp(250px, 40vh, 380px); }
   .allenamento.con-legenda .all-pannello { padding-bottom: 0; }
   .allenamento.con-legenda .comandi {
     position: sticky; bottom: 0; z-index: 2;
