@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ripeti, prova del trainer</title>
+  <meta name="description" content="Prova usa e getta: tre esercizi con figura animata, timer guidato e voce.">
+  <meta name="theme-color" content="#E8ECEE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body data-schermata="home" data-fase="">
+
+  <!-- Schermata iniziale -->
+  <section class="home" data-schermata="home" aria-labelledby="home-titolo">
+    <div class="home-intro">
+      <p class="marchio">Ripeti <span>prova del trainer</span></p>
+      <h1 class="titolo-grande" id="home-titolo">Tre esercizi.<br>Ti guido io.</h1>
+      <p class="lead"><span id="home-programma">Due serie da otto ripetizioni per esercizio.</span> Conto con te ad alta voce e ti dico come muoverti. Circa <span id="durata-stimata">5</span> minuti.</p>
+      <div class="preferenze">
+        <label class="interruttore">
+          <span class="int-testo"><b>Voce guida</b><small>Conta le ripetizioni e ti corregge</small></span>
+          <input type="checkbox" id="pref-voce" role="switch" checked>
+          <span class="int-pista" aria-hidden="true"></span>
+        </label>
+        <label class="interruttore">
+          <span class="int-testo"><b>Comandi vocali</b><small id="pref-comandi-nota">Di’ «pausa», «riprendi» o «avanti»</small></span>
+          <input type="checkbox" id="pref-comandi" role="switch">
+          <span class="int-pista" aria-hidden="true"></span>
+        </label>
+      </div>
+    </div>
+
+    <ol class="lista-esercizi" id="lista-esercizi" aria-label="Gli esercizi di oggi, in ordine"></ol>
+
+    <div class="barra-inizia">
+      <button type="button" class="btn btn-giallo btn-grande" id="btn-inizia-home">Inizia l’allenamento</button>
+    </div>
+
+    <details class="diagnostica" id="diagnostica">
+      <summary>Diagnostica del dispositivo</summary>
+      <p class="diag-nota">Cosa funziona su questo telefono o computer. Fai uno screenshot di questa parte e mandalo a chi ti segue.</p>
+      <dl id="diag-elenco" class="diag-elenco"></dl>
+      <p id="diag-ascolto-live" class="diag-live" aria-live="polite"></p>
+      <div class="diag-azioni">
+        <button type="button" class="btn btn-contorno" id="diag-prova-voce">Prova la voce</button>
+        <button type="button" class="btn btn-contorno" id="diag-prova-ascolto">Prova l’ascolto</button>
+        <button type="button" class="btn btn-contorno" id="diag-copia">Copia il resoconto</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- Scheda dell'esercizio -->
+  <section class="dettaglio" data-schermata="dettaglio" aria-labelledby="det-nome" hidden>
+    <button type="button" class="btn-indietro" id="det-indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      Esercizi
+    </button>
+    <div class="det-griglia">
+      <figure class="det-figura">
+        <div class="det-palco">
+          <svg id="det-svg" class="figura-svg" aria-hidden="true"></svg>
+        </div>
+        <figcaption class="det-didascalia">
+          <span class="det-fase-blocco">
+            <span class="det-fase" id="det-fase" aria-hidden="true"></span>
+            <span class="det-ritmo" id="det-ritmo"></span>
+          </span>
+          <button type="button" class="btn-play" id="det-play" aria-pressed="true">Ferma</button>
+        </figcaption>
+      </figure>
+      <div class="det-testo">
+        <h2 class="titolo-medio" id="det-nome"></h2>
+        <p class="meta" id="det-meta"></p>
+        <h3 class="sottotitolo">Muscoli che lavorano</h3>
+        <ul class="muscoli" id="det-muscoli"></ul>
+        <h3 class="sottotitolo">Come si fa</h3>
+        <ul class="indicazioni" id="det-indicazioni"></ul>
+        <button type="button" class="btn btn-giallo btn-grande" id="btn-inizia-det">Inizia l’allenamento</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Allenamento guidato -->
+  <section class="allenamento" data-schermata="allenamento" aria-label="Allenamento in corso" hidden>
+    <header class="all-testa">
+      <button type="button" class="btn-testa" id="btn-termina">Termina</button>
+      <div class="all-titolo">
+        <p class="all-esercizio" id="all-esercizio"></p>
+        <p class="all-serie" id="all-serie"></p>
+      </div>
+      <div class="all-icone">
+        <button type="button" class="btn-icona" id="btn-voce" aria-pressed="true" aria-label="Voce guida" title="Voce guida">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pieno" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onde" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="barra-off" d="M16 9l5 6M21 9l-5 6"/></svg>
+        </button>
+        <button type="button" class="btn-icona" id="btn-microfono" aria-pressed="false" aria-label="Comandi vocali" title="Comandi vocali">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="pieno" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/><path class="barra-off" d="M4.5 4.5l15 15"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="all-palco">
+      <span class="numero-gigante" id="all-numero" aria-hidden="true"></span>
+      <svg id="all-svg" class="figura-svg" aria-hidden="true" preserveAspectRatio="xMidYMax meet"></svg>
+    </div>
+
+    <div class="all-pannello">
+      <div class="all-stato">
+        <p class="fase-parola" id="all-fase"></p>
+        <p class="conta" id="all-conta"></p>
+      </div>
+      <div class="barra-tempo" aria-hidden="true"><span id="all-barra"></span></div>
+      <div class="tacche" id="all-tacche" aria-hidden="true"></div>
+      <p class="indicazione-viva" id="all-indicazione"></p>
+
+      <div class="domanda" id="domanda" hidden>
+        <p>Come va? Vuoi più recupero?</p>
+        <div class="domanda-scelte">
+          <button type="button" class="btn btn-chiaro" id="btn-si">Sì, ancora 20 s</button>
+          <button type="button" class="btn btn-contorno" id="btn-no">No, grazie</button>
+        </div>
+      </div>
+
+      <p class="riga-ascolto" id="riga-ascolto" data-stato="spento">
+        <span class="ascolto-punto" aria-hidden="true"></span>
+        <span id="all-ascolto"></span>
+        <q id="all-capito" hidden></q>
+      </p>
+
+      <div class="comandi">
+        <button type="button" class="btn btn-contorno" id="btn-piu" hidden>+20 s</button>
+        <button type="button" class="btn btn-contorno" id="btn-salta">Salta</button>
+        <button type="button" class="btn btn-forte" id="btn-pausa" aria-pressed="false">Pausa</button>
+      </div>
+    </div>
+    <p class="solo-lettura" id="annuncio" aria-live="polite"></p>
+  </section>
+
+  <!-- Riepilogo -->
+  <section class="fine" data-schermata="fine" aria-labelledby="fine-titolo" hidden>
+    <div class="fine-corpo">
+      <h2 class="fine-titolo" id="fine-titolo" tabindex="-1">Fatto.</h2>
+      <p class="fine-frase" id="fine-frase"></p>
+      <dl class="fine-dati">
+        <div><dt>Tempo</dt><dd id="fine-tempo"></dd></div>
+        <div><dt>Ripetizioni</dt><dd id="fine-rip"></dd></div>
+        <div><dt>Serie complete</dt><dd id="fine-serie"></dd></div>
+      </dl>
+      <button type="button" class="btn btn-chiaro btn-grande" id="btn-torna">Torna agli esercizi</button>
+    </div>
+  </section>
+
+  <noscript><p style="padding:16px">Questa prova ha bisogno di JavaScript.</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

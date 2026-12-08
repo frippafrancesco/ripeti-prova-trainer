@@ -1,0 +1,397 @@
+/* Prova del trainer. Idea: i colori dei dischi da competizione segnano le fasi
+   (giallo = preparati, gesso = lavora, blu = recupera, verde = finito) e il rosso
+   compare solo sui muscoli che lavorano. Titoli e numeri in un condensato tipo DIN. */
+
+:root {
+  --gesso: #E8ECEE;
+  --gesso-chiaro: #F5F7F8;
+  --inchiostro: #15203A;
+  --inchiostro-2: #4A587A;
+  --rosso: #E0362A;
+  --giallo: #F3BF1F;
+  --blu: #2251B8;
+  --verde: #17794A;
+
+  --f-cond: "DIN Condensed", "Bahnschrift Condensed", "Bahnschrift SemiBold Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --f-testo: "Avenir Next", "Avenir", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --sx: max(20px, env(safe-area-inset-left));
+  --dx: max(20px, env(safe-area-inset-right));
+}
+
+/* Colori della scena: cambiano con la fase dell'allenamento. */
+body {
+  --palco: var(--gesso);
+  --figura: var(--inchiostro);
+  --testo: var(--inchiostro);
+  --testo-2: var(--inchiostro-2);
+  --muscolo: var(--rosso);
+  --traccia: rgb(21 32 58 / .13);
+  --numero: #D3DADF;
+  --attrezzo: #8C96A8;
+  --imbottitura: #2C3852;
+  --ferro: #3B4660;
+  --ferro-chiaro: #8C96A8;
+  --cavo: #59647A;
+  --tappetino: #D5DCE1;
+  --guida: #98A4B3;
+  --pavimento: #CAD2D8;
+  --perno: var(--rosso);
+}
+body[data-fase="prep"] {
+  --palco: var(--giallo);
+  --testo-2: #5B4706;
+  --traccia: rgb(21 32 58 / .16);
+  --numero: #E2AC0E;
+  --attrezzo: #9E7B08;
+  --tappetino: #E3AE12;
+  --guida: #A9840D;
+  --pavimento: #E0AA10;
+  --ferro-chiaro: #B18A10;
+}
+body[data-fase="recupero"] {
+  --palco: var(--blu);
+  --figura: #FFFFFF;
+  --testo: #FFFFFF;
+  --testo-2: #D3DEFA;
+  --traccia: rgb(255 255 255 / .22);
+  --numero: #3866CD;
+  --attrezzo: #86A2E2;
+  --imbottitura: #DCE5FA;
+  --ferro: #E8EEFC;
+  --ferro-chiaro: #5D80D6;
+  --cavo: #B9CBF3;
+  --tappetino: #2C5CC4;
+  --guida: #6A8CD9;
+  --pavimento: #3462C8;
+  --perno: var(--giallo);
+}
+body[data-fase="fine"] {
+  --palco: var(--verde);
+  --testo: #FFFFFF;
+  --testo-2: #D2EBDD;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--palco);
+  color: var(--testo);
+  font: 400 17px/1.5 var(--f-testo);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+:focus-visible { outline: 3px solid var(--figura); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.solo-lettura { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Tipografia ---------- */
+.titolo-grande, .titolo-medio, .fase-parola, .numero-gigante, .fine-titolo, .scheda-num, .marchio, .det-fase, .conta, .fine-dati dd {
+  font-family: var(--f-cond);
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: .005em;
+}
+.titolo-grande { font-size: clamp(52px, 14vw, 84px); line-height: .9; }
+.titolo-medio { font-size: clamp(40px, 10vw, 60px); line-height: .92; }
+.sottotitolo { font-size: 15px; font-weight: 600; color: var(--testo-2); margin-top: 28px; margin-bottom: 10px; }
+.lead { font-size: 18px; color: var(--testo-2); max-width: 34em; }
+.meta { color: var(--testo-2); margin-top: 8px; }
+
+/* ---------- Pulsanti ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 22px;
+  border: 2px solid transparent; border-radius: 999px;
+  font-weight: 600; font-size: 17px; line-height: 1.1; text-align: center;
+  background: transparent; color: var(--testo);
+  touch-action: manipulation;
+}
+.btn-grande { min-height: 62px; font-size: 19px; padding: 0 28px; }
+.btn-giallo { background: var(--giallo); color: var(--inchiostro); }
+.btn-giallo:hover { background: #F7CA3D; }
+.btn-forte { background: var(--figura); color: var(--palco); }
+.btn-contorno { border-color: currentColor; }
+.btn-chiaro { background: #FFFFFF; color: var(--palco); }
+.btn:active { transform: translateY(1px); }
+
+/* ---------- Schermata iniziale ---------- */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) var(--dx) 0 var(--sx);
+}
+.marchio { font-size: 24px; line-height: 1; margin-bottom: 28px; }
+.marchio span { font-family: var(--f-testo); font-weight: 500; font-size: 14px; color: var(--testo-2); margin-left: 8px; letter-spacing: 0; }
+.home-intro .lead { margin-top: 18px; }
+
+.preferenze { margin-top: 24px; border-top: 1px solid rgb(21 32 58 / .14); }
+.interruttore {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgb(21 32 58 / .14);
+  cursor: pointer;
+}
+.int-testo { display: flex; flex-direction: column; }
+.int-testo b { font-weight: 600; }
+.int-testo small { font-size: 14px; color: var(--testo-2); }
+.interruttore input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.int-pista {
+  flex: none; position: relative; width: 52px; height: 32px; border-radius: 999px;
+  background: rgb(21 32 58 / .2); transition: background-color .2s;
+}
+.int-pista::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
+  background: #FFFFFF; transition: transform .2s;
+}
+.interruttore input:checked + .int-pista { background: var(--inchiostro); }
+.interruttore input:checked + .int-pista::after { transform: translateX(20px); }
+.interruttore input:focus-visible + .int-pista { outline: 3px solid var(--inchiostro); outline-offset: 3px; }
+.interruttore input:disabled + .int-pista { opacity: .4; }
+
+.lista-esercizi { display: grid; gap: 12px; }
+.scheda {
+  width: 100%;
+  display: grid; grid-template-columns: 26px 112px minmax(0, 1fr) 20px; align-items: center; gap: 14px;
+  padding: 10px 14px 10px 12px;
+  border: 0; border-radius: 24px;
+  background: var(--gesso-chiaro);
+  text-align: left;
+}
+.scheda:hover { background: #FFFFFF; }
+.scheda-num { font-size: 34px; line-height: 1; color: var(--inchiostro-2); text-align: center; padding-top: 4px; }
+.scheda-palco { --palco: var(--gesso); display: block; aspect-ratio: 6 / 5; border-radius: 16px; background: var(--palco); overflow: hidden; }
+.miniatura-svg { display: block; width: 100%; height: 100%; }
+.scheda-testo { display: flex; flex-direction: column; gap: 2px; }
+.scheda-nome { font-weight: 600; font-size: 18px; line-height: 1.2; }
+.scheda-meta { font-size: 14px; color: var(--testo-2); }
+.scheda-vai svg { width: 20px; height: 20px; fill: none; stroke: var(--inchiostro-2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.barra-inizia {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 0 calc(-1 * var(--dx)) 0 calc(-1 * var(--sx));
+  padding: 12px var(--dx) max(14px, env(safe-area-inset-bottom)) var(--sx);
+  background: var(--gesso);
+  box-shadow: 0 -1px 0 rgb(21 32 58 / .1);
+}
+.barra-inizia .btn { width: 100%; }
+
+.diagnostica {
+  margin-bottom: max(32px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(21 32 58 / .14);
+  padding-top: 6px;
+}
+.diagnostica summary {
+  cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--testo-2);
+  list-style: none; display: flex; align-items: center; gap: 10px;
+}
+.diagnostica summary::-webkit-details-marker { display: none; }
+.diagnostica summary::before {
+  content: ""; width: 9px; height: 9px; border-right: 2.4px solid currentColor; border-bottom: 2.4px solid currentColor;
+  transform: rotate(-45deg); transition: transform .2s; margin-right: 4px;
+}
+.diagnostica[open] summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.diag-nota { font-size: 15px; color: var(--testo-2); margin-bottom: 12px; max-width: 40em; }
+.diag-elenco { display: grid; gap: 0; font-size: 15px; }
+.diag-riga { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid rgb(21 32 58 / .1); }
+.diag-riga dt { color: var(--testo-2); }
+.diag-riga dd { font-weight: 600; overflow-wrap: anywhere; }
+.diag-riga.diag-no dd { color: #B3261E; }
+.diag-live { min-height: 1.5em; margin: 10px 0; font-size: 15px; }
+.diag-azioni { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- Scheda dell'esercizio ---------- */
+.dettaglio {
+  max-width: 1200px; margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) var(--dx) max(32px, env(safe-area-inset-bottom)) var(--sx);
+}
+.btn-indietro {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 4px; margin-left: -4px;
+  border: 0; background: none; font-weight: 600; color: var(--testo-2);
+}
+.btn-indietro svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.det-griglia { display: grid; gap: 22px; margin-top: 8px; }
+.det-palco {
+  --palco: var(--gesso-chiaro);
+  position: relative; aspect-ratio: 6 / 5; border-radius: 28px; background: var(--palco); overflow: hidden;
+}
+.det-palco .figura-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.det-didascalia { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 0 4px; }
+.det-fase-blocco { display: flex; flex-direction: column; min-width: 0; }
+.det-fase { font-size: 34px; line-height: 1; min-height: 1em; }
+.det-ritmo { font-size: 14px; color: var(--testo-2); }
+.btn-play {
+  flex: none; min-height: 44px; padding: 0 16px;
+  border: 2px solid currentColor; border-radius: 999px; background: transparent; font-size: 15px; font-weight: 600;
+}
+.muscoli { display: flex; flex-wrap: wrap; gap: 8px; }
+.muscoli li {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px;
+  border-radius: 999px; background: var(--gesso-chiaro); font-weight: 600; font-size: 15px;
+}
+.muscoli li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--rosso); }
+.indicazioni { display: grid; gap: 10px; font-size: 18px; font-weight: 500; }
+.indicazioni li { display: grid; grid-template-columns: 18px 1fr; align-items: baseline; gap: 8px; }
+.indicazioni li::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: var(--rosso); transform: translateY(-4px); }
+#btn-inizia-det { width: 100%; margin-top: 28px; }
+
+/* ---------- Figura (SVG) ---------- */
+.figura-svg { overflow: hidden; }
+.figura-svg .arto { stroke: var(--figura); stroke-linecap: round; fill: none; }
+.figura-svg .alone { stroke: var(--palco); stroke-linecap: round; fill: none; }
+.figura-svg .corpo { fill: var(--figura); }
+.figura-svg .strato-lontano { opacity: .4; }
+.figura-svg .muscolo { fill: var(--muscolo); stroke: var(--muscolo); stroke-linecap: round; opacity: var(--sforzo, .85); }
+.figura-svg path.muscolo, .figura-svg circle.muscolo { stroke-width: 0; }
+.figura-svg line.muscolo { fill: none; }
+.figura-svg .telaio { stroke: var(--attrezzo); stroke-linecap: round; fill: none; }
+.figura-svg .imbottitura { fill: var(--imbottitura); }
+.figura-svg .peso { fill: var(--ferro); }
+.figura-svg .peso-anello { fill: none; stroke: var(--ferro-chiaro); stroke-width: 1.6; }
+.figura-svg .mozzo { fill: var(--ferro-chiaro); }
+.figura-svg .mozzo-scuro { fill: var(--attrezzo); }
+.figura-svg .piastra { fill: var(--ferro); }
+.figura-svg .perno { fill: var(--perno); }
+.figura-svg .cavo { stroke: var(--cavo); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
+.figura-svg .puleggia { fill: var(--palco); stroke: var(--attrezzo); stroke-width: 2.6; }
+.figura-svg .sbarra { stroke: var(--ferro); stroke-width: 4; stroke-linecap: round; }
+.figura-svg .tappetino { fill: var(--tappetino); }
+.figura-svg .guida { stroke: var(--guida); stroke-width: 1.4; stroke-dasharray: 2 5; stroke-linecap: round; }
+.figura-svg .pavimento { stroke: var(--pavimento); stroke-width: 2; }
+body[data-fase="recupero"] .all-palco .muscolo { opacity: 0; }
+
+/* ---------- Allenamento ---------- */
+.allenamento {
+  position: fixed; inset: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) 0 0;
+  background: var(--palco);
+  transition: background-color .45s ease;
+  overflow: hidden;
+}
+.all-testa {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px var(--dx) 4px var(--sx);
+}
+.btn-testa {
+  min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 2px solid currentColor; background: transparent; font-weight: 600; font-size: 15px;
+}
+.all-titolo { text-align: center; min-width: 0; }
+.all-esercizio { font-weight: 600; font-size: 16px; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.all-serie { font-size: 14px; color: var(--testo-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.all-icone { display: flex; gap: 6px; }
+.btn-icona {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  border: 2px solid currentColor; background: transparent;
+}
+.btn-icona svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn-icona .pieno { fill: currentColor; }
+.btn-icona .barra-off { display: none; }
+.btn-icona[aria-pressed="false"] { opacity: .7; border-style: dashed; }
+.btn-icona[aria-pressed="false"] .barra-off { display: inline; }
+.btn-icona[aria-pressed="false"] .onde { display: none; }
+.btn-icona[aria-pressed="true"] { background: var(--figura); color: var(--palco); border-color: var(--figura); }
+
+.all-palco { position: relative; min-height: 0; container-type: size; }
+.numero-gigante {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 40vh; font-size: min(86cqh, 120cqw); line-height: 1; color: var(--numero);
+  font-variant-numeric: tabular-nums; user-select: none; pointer-events: none;
+  padding-top: .08em; /* il DIN condensato siede basso nella riga */
+}
+.all-palco .figura-svg { position: absolute; inset: 4% 3% 2%; width: 94%; height: 94%; }
+body.in-pausa .all-palco .figura-svg { opacity: .35; }
+
+.all-pannello {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 6px var(--dx) max(14px, env(safe-area-inset-bottom)) var(--sx);
+}
+.all-stato { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fase-parola { font-size: clamp(40px, 11vw, 64px); line-height: .95; }
+.conta { font-size: 28px; line-height: 1; color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barra-tempo { height: 12px; border-radius: 6px; background: var(--traccia); overflow: hidden; }
+.barra-tempo span { display: block; height: 100%; background: var(--figura); transform-origin: left center; transform: scaleX(0); border-radius: 6px; }
+.tacche { display: flex; gap: 6px; }
+.tacche span { flex: 1; height: 6px; border-radius: 3px; background: var(--traccia); }
+.tacche span.fatta { background: var(--figura); }
+body:not([data-fase="serie"]) .tacche { display: none; }
+.indicazione-viva { font-size: 19px; font-weight: 600; line-height: 1.3; min-height: 1.3em; }
+
+.domanda { padding: 14px; border-radius: 20px; background: rgb(255 255 255 / .14); }
+.domanda p { font-weight: 600; margin-bottom: 10px; }
+.domanda-scelte { display: flex; flex-wrap: wrap; gap: 8px; }
+.domanda-scelte .btn { flex: 1 1 140px; min-height: 48px; font-size: 16px; }
+
+.riga-ascolto { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; color: var(--testo-2); min-height: 1.5em; }
+.riga-ascolto q { font-weight: 600; color: var(--testo); quotes: "«" "»"; }
+.ascolto-punto { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: .5; flex: none; }
+.riga-ascolto[data-stato="ascolto"] .ascolto-punto { background: #2BB673; opacity: 1; animation: respiro 1.6s ease-in-out infinite; }
+.riga-ascolto[data-stato="attesa"] .ascolto-punto { background: #F3BF1F; opacity: 1; }
+.riga-ascolto[data-stato="errore"] .ascolto-punto { background: var(--rosso); opacity: 1; }
+body[data-fase="prep"] .riga-ascolto[data-stato="attesa"] .ascolto-punto { background: var(--inchiostro); }
+@keyframes respiro { 50% { transform: scale(.6); opacity: .6; } }
+
+.comandi { display: flex; gap: 10px; margin-top: 4px; }
+.comandi .btn { flex: 1; min-height: 64px; font-size: 18px; padding: 0 12px; }
+.comandi #btn-pausa { flex: 1.7; font-size: 20px; }
+
+/* ---------- Riepilogo ---------- */
+.fine { min-height: 100vh; min-height: 100dvh; display: grid; align-items: end; }
+.fine-corpo {
+  width: 100%; max-width: 640px; margin: 0 auto;
+  padding: max(40px, env(safe-area-inset-top)) var(--dx) max(28px, env(safe-area-inset-bottom)) var(--sx);
+}
+.fine-titolo { font-size: clamp(96px, 30vw, 180px); line-height: .85; outline: none; }
+.fine-frase { font-size: 20px; line-height: 1.45; margin-top: 18px; max-width: 30em; }
+.fine-dati { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 34px 0; border-top: 1px solid rgb(255 255 255 / .3); padding-top: 18px; }
+.fine-dati dt { font-size: 14px; color: var(--testo-2); line-height: 1.25; }
+.fine-dati dd { font-size: 44px; line-height: 1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.fine .btn { width: 100%; }
+
+/* ---------- Schermi larghi ---------- */
+@media (min-width: 960px) {
+  .home {
+    grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+    grid-template-areas: "intro lista" "cta lista" "diag diag";
+    column-gap: 64px; row-gap: 24px;
+    padding-top: 56px;
+  }
+  .home-intro { grid-area: intro; }
+  .lista-esercizi { grid-area: lista; align-self: start; gap: 14px; }
+  .barra-inizia { grid-area: cta; position: static; margin: 0; padding: 0; background: none; box-shadow: none; align-self: start; }
+  .diagnostica { grid-area: diag; margin-top: 24px; }
+  .scheda { grid-template-columns: 36px 200px minmax(0, 1fr) 22px; gap: 22px; padding: 14px 22px 14px 16px; }
+  .scheda-num { font-size: 44px; }
+  .scheda-nome { font-size: 22px; }
+  .scheda-meta { font-size: 15px; }
+
+  .dettaglio { padding-top: 32px; }
+  .det-griglia { grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr); gap: 48px; align-items: start; }
+  .det-testo { padding-top: 12px; }
+
+  .allenamento {
+    grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .all-testa { grid-column: 1 / -1; padding-top: 18px; }
+  .all-palco { grid-row: 2; grid-column: 1; margin-left: var(--sx); margin-bottom: 24px; }
+  .all-pannello { grid-row: 2; grid-column: 2; justify-content: center; padding-right: max(40px, var(--dx)); padding-bottom: 40px; max-width: 520px; gap: 14px; }
+  .fase-parola { font-size: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
