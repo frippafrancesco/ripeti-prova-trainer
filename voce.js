@@ -8,7 +8,11 @@ import { FRASI } from './frasi.js';
 
 const synth = 'speechSynthesis' in globalThis ? globalThis.speechSynthesis : null;
 const Utter = globalThis.SpeechSynthesisUtterance || null;
-const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
+// Comandi vocali accantonati (8 dicembre 2026): saranno un servizio aggiuntivo.
+// Con false il riconoscimento non parte mai e il browser non chiede il permesso del microfono.
+// Per riaccenderlo: true, e rimettere in index.html/app.js l'interruttore e la riga di stato.
+export const MICROFONO_ATTIVO = false;
+const SR = MICROFONO_ATTIVO ? (globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null) : null;
 
 const osservatori = new Set();
 export function osserva(fn) { osservatori.add(fn); return () => osservatori.delete(fn); }
@@ -192,7 +196,7 @@ export function impostaVoce(attiva) {
 
 export const ascolto = {
   disponibile: !!SR,
-  nome: globalThis.SpeechRecognition ? 'SpeechRecognition' : globalThis.webkitSpeechRecognition ? 'webkitSpeechRecognition' : '',
+  nome: !SR ? '' : globalThis.SpeechRecognition ? 'SpeechRecognition' : 'webkitSpeechRecognition',
   voluto: false,
   attivo: false,
   bloccato: false, // permesso negato o microfono non disponibile

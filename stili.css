@@ -201,3 +201,8 @@ body {
 
 /* Nella serie l'inquadratura è più stretta: la parte alta della torre sfuma nel fondo. */
 .serie .s-svg { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px); mask-image: linear-gradient(to bottom, transparent 0, #000 56px); }
+
+/* Il gesto si muove sempre (è didattico); l'indicatore decorativo del microfono no, con «Riduci movimento». */
+@media (prefers-reduced-motion: reduce) {
+  [data-moto="si"] .livello i { animation: none; }
+}

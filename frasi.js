@@ -27,9 +27,10 @@ export const FRASI = {
   n20: 'Venti.',
 
   // Preparazione dell'attrezzo: una per esercizio
-  prep_squat: 'Si comincia. Squat a corpo libero. Ti basta uno spazio libero di due passi. Quando sei pronto, di\' pronto.',
-  prep_panca: 'Ora la panca con manubri. Trova una panca piana e due manubri leggeri. Quando sei pronto, di\' pronto.',
-  prep_lat: 'Ora la lat machine. Trova la macchina, regola il fermo sulle cosce e scegli un peso leggero. Quando sei pronto, di\' pronto.',
+  // L'ordine dell'allenamento è: lat machine, squat, panca.
+  prep_lat: 'Si comincia. Lat machine. Regola il fermo sulle cosce e scegli un peso leggero. Quando sei pronto, tocca Inizia la serie.',
+  prep_squat: 'Ora lo squat a corpo libero. Ti basta uno spazio libero di due passi. Quando sei pronto, tocca Inizia la serie.',
+  prep_panca: 'Ora la panca con manubri. Trova una panca piana e due manubri leggeri. Quando sei pronto, tocca Inizia la serie.',
 
   // Durante la serie
   via: 'Via!',
@@ -38,13 +39,13 @@ export const FRASI = {
   ancora: 'Ancora una.',
 
   // Recupero
-  rec_a: 'Serie finita. Ottimo lavoro. Respira con calma. Quando sei pronto, di\' pronto.',
-  rec_b: 'Fatto. Bel controllo. Respira e recupera. Quando sei pronto, di\' pronto.',
-  rec_c: 'Serie finita. Bene così. Prenditi il tuo tempo. Quando sei pronto, di\' pronto.',
-  rec_finito: 'Recupero finito. Quando sei pronto, di\' pronto.',
+  rec_a: 'Serie finita. Ottimo lavoro. Respira con calma. Quando sei pronto, tocca Inizia la serie.',
+  rec_b: 'Fatto. Bel controllo. Respira e recupera. Quando sei pronto, tocca Inizia la serie.',
+  rec_c: 'Serie finita. Bene così. Prenditi il tuo tempo. Quando sei pronto, tocca Inizia la serie.',
+  rec_finito: 'Recupero finito. Quando sei pronto, tocca Inizia la serie.',
 
   // Pausa e preferenze
-  pausa: 'Pausa. Per ripartire, di\' riprendi.',
+  pausa: 'Pausa. Per ripartire, tocca Riprendi.',
   riprendi: 'Si riparte.',
   voce_attiva: 'Voce attiva.',
   prova: 'Ciao! Sono la voce del tuo allenamento. Mi senti bene?',

@@ -1,25 +1,14 @@
 // Pagina di confronto: monta le sei schermate finte e anima le tre "Serie in corso".
 import { camera, ESTREMI, ESTREMI_SERIE, scena, fase, percorsi } from './stili-scena.js';
 import { disegnaA, defsA, disegnaB, disegnaC, spezzata } from './stili-disegno.js';
+import { el, testoSvg as testo, puntiA } from './scena-a.js';
 
-const NS = 'http://www.w3.org/2000/svg';
-const el = (tag, attr = {}, padre) => {
-  const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attr)) e.setAttribute(k, String(v));
-  if (padre) padre.appendChild(e);
-  return e;
-};
-const testo = (padre, x, y, contenuto, attr = {}) => {
-  const t = el('text', { x, y, ...attr }, padre);
-  t.textContent = contenuto;
-  return t;
-};
 const f1 = (n) => Math.round(n * 10) / 10;
 
 const parametri = new URLSearchParams(location.search);
-const forzato = parametri.get('muovi') === '1';
-const ridotto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let inMoto = forzato || !ridotto;
+// Il gesto è contenuto didattico: si muove sempre, anche con «Riduci movimento» attivo.
+// Il pulsante lo ferma a mano; ?muovi=0 apre la pagina con le figure ferme.
+let inMoto = parametri.get('muovi') !== '0';
 
 // Stessa inquadratura per le tre direzioni; B lascia spazio ai lati per le etichette.
 const MARGINI = {
@@ -41,19 +30,7 @@ const disegna = {
 
 // ---------- Sovrapposizioni (etichette, punti, scie) ----------
 
-function puntiA(over, anc) {
-  // [ancora, numero, spostamento del bollino rispetto al punto]
-  const voci = [[anc.fermo, '1', [24, -20]], [anc.perno, '2', [28, 8]], [anc.sbarra, '3', [-2, -24]]];
-  for (const [[x, y], n, [dx, dy]] of voci) {
-    const bx = x + dx, by = y + dy;
-    const L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    el('path', { d: `M${f1(x + ux * 3)} ${f1(y + uy * 3)}L${f1(bx - ux * 9)} ${f1(by - uy * 9)}`, class: 'a-filo' }, over);
-    el('circle', { cx: f1(x), cy: f1(y), r: 2.6, class: 'a-punto' }, over);
-    el('circle', { cx: f1(bx), cy: f1(by), r: 11, class: 'a-alone' }, over);
-    el('circle', { cx: f1(bx), cy: f1(by), r: 7.5, class: 'a-punto' }, over);
-    testo(over, f1(bx), f1(by + 3.4), n, { class: 'a-num', 'text-anchor': 'middle' });
-  }
-}
+// puntiA sta in scena-a.js, condiviso con l'allenamento.
 
 function etichetteB(over, anc) {
   // [ancora, numero, nome, lato, y dell'etichetta]

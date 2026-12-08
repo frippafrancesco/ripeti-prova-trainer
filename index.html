@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ripeti, prova del trainer</title>
   <meta name="description" content="Prova usa e getta: tre esercizi con figura animata, timer guidato e voce.">
-  <meta name="theme-color" content="#E8ECEE">
+  <meta name="theme-color" content="#17191C">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="format-detection" content="telephone=no">
   <link rel="stylesheet" href="stile.css">
 </head>
@@ -21,13 +21,8 @@
       <p class="lead"><span id="home-programma">Due serie da otto ripetizioni per esercizio.</span> Prima trovi l’attrezzo, poi dai tu il via a ogni serie: io conto con te ad alta voce. Circa <span id="durata-stimata">5</span> minuti.</p>
       <div class="preferenze">
         <label class="interruttore">
-          <span class="int-testo"><b>Voce guida</b><small>Conta le ripetizioni e ti corregge</small></span>
+          <span class="int-testo"><b>Voce guida</b><small>Conta le ripetizioni e ti dà il ritmo</small></span>
           <input type="checkbox" id="pref-voce" role="switch" checked>
-          <span class="int-pista" aria-hidden="true"></span>
-        </label>
-        <label class="interruttore">
-          <span class="int-testo"><b>Comandi vocali</b><small id="pref-comandi-nota">Di’ «pronto», «pausa», «riprendi» o «avanti»</small></span>
-          <input type="checkbox" id="pref-comandi" role="switch">
           <span class="int-pista" aria-hidden="true"></span>
         </label>
       </div>
@@ -39,20 +34,6 @@
       <button type="button" class="btn btn-giallo btn-grande" id="btn-inizia-home">Inizia l’allenamento</button>
     </div>
 
-    <details class="diagnostica" id="diagnostica">
-      <summary>Diagnostica del dispositivo</summary>
-      <p class="diag-nota">Cosa funziona su questo telefono o computer. Fai uno screenshot di questa parte e mandalo a chi ti segue.</p>
-      <dl id="diag-elenco" class="diag-elenco"></dl>
-      <p id="diag-ascolto-live" class="diag-live" aria-live="polite"></p>
-      <div class="diag-azioni">
-        <button type="button" class="btn btn-contorno" id="diag-prova-voce">Prova la voce</button>
-        <button type="button" class="btn btn-contorno" id="diag-prova-ascolto">Prova l’ascolto</button>
-        <button type="button" class="btn btn-contorno" id="diag-copia">Copia diagnostica</button>
-      </div>
-      <h3 class="diag-titolo">Ultimi eventi del microfono</h3>
-      <ol id="diag-registro" class="diag-registro"></ol>
-      <textarea id="diag-testo" class="diag-testo" rows="8" readonly hidden aria-label="Testo della diagnostica da copiare"></textarea>
-    </details>
   </section>
 
   <!-- Scheda dell'esercizio -->
@@ -98,9 +79,6 @@
         <button type="button" class="btn-icona" id="btn-voce" aria-pressed="true" aria-label="Voce guida" title="Voce guida">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pieno" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="onde" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="barra-off" d="M16 9l5 6M21 9l-5 6"/></svg>
         </button>
-        <button type="button" class="btn-icona" id="btn-microfono" aria-pressed="false" aria-label="Comandi vocali" title="Comandi vocali">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="pieno" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/><path class="barra-off" d="M4.5 4.5l15 15"/></svg>
-        </button>
       </div>
     </header>
 
@@ -110,7 +88,6 @@
     </div>
 
     <div class="all-pannello" id="all-pannello">
-      <button type="button" class="fascia-mic" id="fascia-mic" hidden>Tocca qui per riattivare il microfono</button>
       <div class="all-stato">
         <p class="fase-parola" id="all-fase"></p>
         <p class="conta" id="all-conta"></p>
@@ -119,12 +96,7 @@
       <div class="tacche" id="all-tacche" aria-hidden="true"></div>
       <p class="indicazione-viva" id="all-indicazione"></p>
       <ul class="prep-righe" id="all-righe"></ul>
-
-      <p class="riga-ascolto" id="riga-ascolto" data-stato="spento">
-        <span class="ascolto-punto" aria-hidden="true"></span>
-        <span id="all-ascolto"></span>
-        <span class="capito" id="all-capito-riga" hidden>Capito: <q id="all-capito"></q></span>
-      </p>
+      <ol class="legenda" id="all-legenda" aria-label="Le parti della macchina, con i numeri del disegno" hidden></ol>
 
       <div class="comandi">
         <button type="button" class="btn btn-contorno" id="btn-salta">Salta</button>
@@ -146,7 +118,6 @@
         <div><dt>Serie complete</dt><dd id="fine-serie"></dd></div>
       </dl>
       <button type="button" class="btn btn-chiaro btn-grande" id="btn-torna">Torna agli esercizi</button>
-      <button type="button" class="link-diag" id="btn-diag-fine">Diagnostica</button>
     </div>
   </section>
 
