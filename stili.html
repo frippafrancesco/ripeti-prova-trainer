@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tre direzioni grafiche per il trainer</title>
+  <link rel="stylesheet" href="stili.css">
+  <script type="module" src="stili.js"></script>
+</head>
+<body>
+  <header class="pagina-testa">
+    <h1>Tre direzioni grafiche per il trainer</h1>
+    <p>Stesso esercizio, stesse due schermate, tre modi di disegnarle. La Lat machine è vista di tre quarti: si riconosce l'attrezzo, si capisce come sedersi e il viso resta libero.</p>
+    <div class="pagina-comandi">
+      <button type="button" id="moto" class="moto" aria-pressed="false">Mostra il movimento</button>
+      <nav class="salti" aria-label="Vai alla direzione">
+        <a href="#dir-a">A</a><a href="#dir-b">B</a><a href="#dir-c">C</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="direzioni">
+    <section class="direzione" id="dir-a" data-tema="a">
+      <header class="dir-testa">
+        <span class="lettera" aria-hidden="true">A</span>
+        <div>
+          <h2>Figura con volume</h2>
+          <p>Corpo e macchinario modellati dalla luce, come in uno studio fotografico: metallo, imbottiture e muscoli che si accendono.</p>
+        </div>
+      </header>
+      <div class="coppia"></div>
+    </section>
+
+    <section class="direzione" id="dir-b" data-tema="b">
+      <header class="dir-testa">
+        <span class="lettera" aria-hidden="true">B</span>
+        <div>
+          <h2>Illustrazione tecnica</h2>
+          <p>Tratto pulito da manuale d'istruzioni: ogni parte della macchina ha un numero, i muscoli un solo colore.</p>
+        </div>
+      </header>
+      <div class="coppia"></div>
+    </section>
+
+    <section class="direzione" id="dir-c" data-tema="c">
+      <header class="dir-testa">
+        <span class="lettera" aria-hidden="true">C</span>
+        <div>
+          <h2>Fotogramma in movimento</h2>
+          <p>Sagome chiare su blu cianotipia con la scia del gesto, come una cronofotografia: si vede da dove parte e dove arriva la sbarra.</p>
+        </div>
+      </header>
+      <div class="coppia"></div>
+    </section>
+  </main>
+
+  <template id="t-prepara">
+    <figure class="telefono-box">
+      <div class="telefono">
+        <div class="schermo prepara">
+          <header class="s-testa">
+            <p class="s-sopra">Esercizio 2 di 5</p>
+            <h3 class="s-titolo">Lat machine</h3>
+            <p class="s-dettaglio">3 serie da 8 ripetizioni, 25 kg</p>
+          </header>
+          <div class="s-scena"><svg class="s-svg" viewBox="0 0 360 380" role="img" aria-label="Persona seduta alla Lat machine in posizione di partenza"></svg></div>
+          <section class="s-corpo">
+            <h4 class="s-sez">Prepara l'attrezzo</h4>
+            <ol class="s-passi">
+              <li><span class="n">1</span><span>Siediti e abbassa i rulli finché bloccano le cosce.</span></li>
+              <li><span class="n">2</span><span>Infila il perno sotto la piastra dei 25 kg.</span></li>
+              <li><span class="n">3</span><span>Prendi la sbarra larga, palmi in avanti, braccia quasi tese.</span></li>
+            </ol>
+          </section>
+          <button type="button" class="s-azione">Inizia la serie</button>
+        </div>
+      </div>
+      <figcaption>Prepara l'attrezzo</figcaption>
+    </figure>
+  </template>
+
+  <template id="t-serie">
+    <figure class="telefono-box">
+      <div class="telefono">
+        <div class="schermo serie">
+          <header class="s-testa">
+            <p class="s-sopra">Serie 2 di 3</p>
+            <h3 class="s-titolo">Lat machine</h3>
+            <p class="s-dettaglio">25 kg</p>
+          </header>
+          <div class="s-scena">
+            <svg class="s-svg" viewBox="0 0 360 390" role="img" aria-label="La persona tira la sbarra al petto e la riporta su piano"></svg>
+            <p class="s-indicazione" aria-live="off">Tira: gomiti verso i fianchi</p>
+          </div>
+          <div class="s-conta">
+            <p class="s-numero"><span class="num">5</span> <span class="di">di 8</span></p>
+            <div class="s-tacche" aria-hidden="true"><i class="fatta"></i><i class="fatta"></i><i class="fatta"></i><i class="fatta"></i><i class="ora"></i><i></i><i></i><i></i></div>
+          </div>
+          <p class="s-muscoli"><span class="campione" aria-hidden="true"></span>Lavorano dorsali e bicipiti</p>
+          <footer class="s-comandi">
+            <button type="button" class="s-pausa"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.4" height="12" rx="1"/><rect x="11.6" y="4" width="3.4" height="12" rx="1"/></svg>Pausa</button>
+            <p class="s-ascolto"><svg class="microfono" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke-width="1.6" stroke-linecap="round"/></svg><span class="livello" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Ti ascolto</p>
+          </footer>
+        </div>
+      </div>
+      <figcaption>Serie in corso</figcaption>
+    </figure>
+  </template>
+</body>
+</html>

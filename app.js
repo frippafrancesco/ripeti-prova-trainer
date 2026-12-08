@@ -1,45 +1,52 @@
 // Prova del trainer: schermata iniziale, scheda dell'esercizio, allenamento guidato, riepilogo.
 import { creaFigura, nuovoSvg } from './figura.js';
 import * as V from './voce.js';
+import { FRASI } from './frasi.js';
 
 // Valori della prova: cambiali qui.
 const PROGRAMMA = {
   serie: 2,
   ripetizioni: 8,
-  preparazione: 5, // secondi prima della prima serie di ogni esercizio
-  recupero: 20, // secondi tra una serie e l'altra
-  recuperoExtra: 20, // secondi aggiunti con «sì» o con il pulsante
+  conto: 3, // secondi di conto alla rovescia dopo «Inizia la serie»
+  codaSerie: 1, // secondi in cui l'ultima ripetizione resta sul numero
+  recupero: 20, // secondi di recupero consigliato: poi aspetta te
+  ricerca: 60, // solo per la stima della durata: tempo per trovare e regolare l'attrezzo
 };
 
-// tempo.a = prima fase (da d=0 a d=1), tempo.b = ritorno. spinta = la fase di sforzo.
+// tempo.a = prima fase (da d=0 a d=1), tempo.pa = pausa a fine prima fase, tempo.b = ritorno,
+// tempo.pb = pausa a fine ritorno. spinta = la fase di sforzo.
+// Ritmo «Impara» per principianti (vedi ricerche/tempi-di-esecuzione.md): 6 secondi a ripetizione.
 const ESERCIZI = [
   {
-    id: 'squat', nome: 'Squat a corpo libero', voce: 'squat a corpo libero', attrezzo: 'Corpo libero', zona: 'gambe e glutei',
-    tempo: { a: 2, b: 1 }, fasi: ['Scendi', 'Sali'], spinta: 'b', miniatura: 1,
-    ritmo: 'Scendi in 2 secondi, risali in 1.',
+    id: 'squat', nome: 'Squat a corpo libero', attrezzo: 'Corpo libero', zona: 'gambe e glutei',
+    tempo: { a: 3, pa: 1, b: 2, pb: 0 }, fasi: ['Scendi piano', 'Sali'], spinta: 'b', miniatura: 1,
+    ritmo: 'Scendi in 3 secondi, fermati 1 in basso, risali in 2.',
     muscoli: ['Quadricipiti', 'Glutei'],
     indicazioni: ['Fianchi indietro, come per sederti', 'Ginocchia in linea con le punte', 'Petto in fuori, schiena dritta'],
+    preparazione: ['Ti basta uno spazio libero di due passi.', 'Piedi larghi come le spalle, punte appena in fuori.'],
   },
   {
-    id: 'panca', nome: 'Panca con manubri', voce: 'panca con manubri', attrezzo: 'Panca e manubri', zona: 'petto e braccia',
-    tempo: { a: 2, b: 1 }, fasi: ['Scendi piano', 'Spingi'], spinta: 'b', miniatura: 0.12,
-    ritmo: 'Scendi in 2 secondi, spingi in 1.',
+    id: 'panca', nome: 'Panca con manubri', attrezzo: 'Panca e manubri', zona: 'petto e braccia',
+    tempo: { a: 3, pa: 1, b: 2, pb: 0 }, fasi: ['Scendi piano', 'Spingi'], spinta: 'b', miniatura: 0.12,
+    ritmo: 'Scendi in 3 secondi, fermati 1 vicino al petto, spingi in 2.',
     muscoli: ['Pettorali', 'Tricipiti', 'Deltoidi anteriori'],
     indicazioni: ['Piedi a terra, schiena appoggiata', 'Gomiti a 45 gradi dal busto', 'Scendi piano fino al petto'],
+    preparazione: ['Trova una panca piana e due manubri leggeri.', 'Siediti con i manubri sulle cosce, poi sdraiati.', 'Piedi ben appoggiati a terra.'],
   },
   {
-    id: 'lat', nome: 'Lat machine', voce: 'lat machine', attrezzo: 'Macchina', zona: 'schiena e braccia',
-    tempo: { a: 1, b: 2 }, fasi: ['Tira', 'Risali piano'], spinta: 'a', miniatura: 0.92,
-    ritmo: 'Tira in 1 secondo, risali in 2.',
+    id: 'lat', nome: 'Lat machine', attrezzo: 'Macchina', zona: 'schiena e braccia',
+    tempo: { a: 2, pa: 1, b: 3, pb: 0 }, fasi: ['Tira', 'Risali piano'], spinta: 'a', miniatura: 0.92,
+    ritmo: 'Tira in 2 secondi, fermati 1 al petto, risali in 3.',
     muscoli: ['Dorsali', 'Bicipiti'],
     indicazioni: ['Petto in fuori, spalle basse', 'Tira la sbarra al petto alto', 'Risali piano, senza dondolare'],
+    preparazione: ['Trova la lat machine.', 'Regola il fermo sulle cosce.', 'Scegli un peso leggero.'],
   },
 ];
 
 const NUMERI = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove', 'venti', 'ventuno', 'ventidue', 'ventitré', 'ventiquattro', 'venticinque', 'ventisei', 'ventisette', 'ventotto', 'ventinove', 'trenta'];
 const numero = (n) => NUMERI[n] || String(n);
-const META_SERIE = ['Metà serie, vai così.', 'Sei a metà. Ottimo ritmo.', 'Bene, continua così.'];
-const FINE_SERIE = ['Serie finita. Ottimo lavoro.', 'Fatto. Respira con calma.', 'Serie finita. Bel controllo.'];
+const META_SERIE = ['meta_a', 'meta_b'];
+const RECUPERO_FRASI = ['rec_a', 'rec_b', 'rec_c'];
 const scegli = (a, i) => a[i % a.length];
 
 const $ = (id) => document.getElementById(id);
@@ -60,15 +67,18 @@ function testo(el, t) { const s = String(t); if (el.textContent !== s) el.textCo
 function svuota(el) { while (el.firstChild) el.firstChild.remove(); }
 
 const ease = (s) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, s)));
-const ciclo = (es) => es.tempo.a + es.tempo.b;
+const ciclo = (es) => es.tempo.a + (es.tempo.pa || 0) + es.tempo.b + (es.tempo.pb || 0);
 
 // Posizione nel movimento al tempo t (secondi dall'inizio della ripetizione).
 function posaAlTempo(es, t) {
   const c = ciclo(es);
   const x = ((t % c) + c) % c;
-  if (x < es.tempo.a) { const s = x / es.tempo.a; return { d: ease(s), fase: 0, s }; }
-  const s = (x - es.tempo.a) / es.tempo.b;
-  return { d: 1 - ease(s), fase: 1, s };
+  const { a, b } = es.tempo;
+  const pa = es.tempo.pa || 0;
+  if (x < a) { const s = x / a; return { d: ease(s), fase: 0, s }; }
+  if (x < a + pa) return { d: 1, fase: 0, s: 1, ferma: true };
+  if (x < a + pa + b) { const s = (x - a - pa) / b; return { d: 1 - ease(s), fase: 1, s }; }
+  return { d: 0, fase: 1, s: 1, ferma: true };
 }
 function sforzo(es, p) {
   const spinta = es.spinta === 'a' ? 0 : 1;
@@ -98,10 +108,11 @@ function mostra(nome) {
   }
   document.body.dataset.schermata = nome;
   if (nome === 'home' || nome === 'dettaglio') impostaFase('');
+  if (nome !== 'allenamento') document.body.classList.remove('in-pausa');
   window.scrollTo(0, 0);
 }
 
-const COLORE_FASE = { '': '#E8ECEE', prep: '#F3BF1F', serie: '#E8ECEE', recupero: '#2251B8', fine: '#17794A' };
+const COLORE_FASE = { '': '#E8ECEE', prepara: '#F3BF1F', conto: '#F3BF1F', serie: '#E8ECEE', recupero: '#2251B8', fine: '#17794A' };
 function impostaFase(f) {
   document.body.dataset.fase = f;
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -124,8 +135,8 @@ const miniature = [];
 function durataTotale() {
   let s = 0;
   ESERCIZI.forEach((es, i) => {
-    s += PROGRAMMA.preparazione + PROGRAMMA.serie * PROGRAMMA.ripetizioni * ciclo(es);
-    s += PROGRAMMA.recupero * (PROGRAMMA.serie - 1 + (i < ESERCIZI.length - 1 ? 1 : 0));
+    s += PROGRAMMA.ricerca + PROGRAMMA.serie * (PROGRAMMA.conto + PROGRAMMA.ripetizioni * ciclo(es) + PROGRAMMA.codaSerie);
+    s += PROGRAMMA.recupero * (PROGRAMMA.serie - 1);
   });
   return s;
 }
@@ -210,7 +221,7 @@ function animaDettaglio(dt) {
   D.t += dt;
   const p = posaAlTempo(D.es, D.t);
   D.fig.aggiorna(p.d, sforzo(D.es, p));
-  if (p.fase !== D.fase) { D.fase = p.fase; testo($('det-fase'), D.es.fasi[p.fase]); }
+  testo($('det-fase'), p.ferma ? 'Fermo' : D.es.fasi[p.fase]);
 }
 
 function aggiornaPlay() {
@@ -240,29 +251,29 @@ async function schermoAcceso(on) {
 }
 
 // ---------- Allenamento guidato ----------
+// Percorso: per ogni esercizio «prepara» (aspetta te) → per ogni serie «conto» → «serie» → «recupero»
+// (tranne dopo l'ultima serie). Né la preparazione né il recupero partono da soli: li chiudi tu.
 const A = {
-  attivo: false, percorso: [], i: 0, t: 0, pausa: false,
+  attivo: false, percorso: [], i: 0, t: 0, t0: 0, pausa: false,
   tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0,
-  figura: null, figuraId: '', domandaFatta: false, termina: 0, cache: {},
+  figura: null, figuraId: '', termina: 0, cache: {},
 };
 
 function costruisciPercorso() {
   const s = [];
   ESERCIZI.forEach((es, i) => {
-    s.push({ tipo: 'prep', es: i, durata: PROGRAMMA.preparazione });
+    s.push({ tipo: 'prepara', es: i });
     for (let k = 1; k <= PROGRAMMA.serie; k++) {
-      s.push({ tipo: 'serie', es: i, serie: k, durata: PROGRAMMA.ripetizioni * ciclo(es) });
-      const ultima = i === ESERCIZI.length - 1 && k === PROGRAMMA.serie;
-      if (!ultima) {
-        const prossimo = k < PROGRAMMA.serie ? { es: i, serie: k + 1 } : { es: i + 1, serie: 1 };
-        s.push({ tipo: 'recupero', es: i, serie: k, durata: PROGRAMMA.recupero, prossimo });
-      }
+      s.push({ tipo: 'conto', es: i, serie: k, durata: PROGRAMMA.conto });
+      s.push({ tipo: 'serie', es: i, serie: k, durata: PROGRAMMA.ripetizioni * ciclo(es), coda: PROGRAMMA.codaSerie });
+      if (k < PROGRAMMA.serie) s.push({ tipo: 'recupero', es: i, serie: k, durata: PROGRAMMA.recupero });
     }
   });
   return s;
 }
 
 const seg = () => A.percorso[A.i];
+const inAttesa = (s) => s.tipo === 'prepara' || s.tipo === 'recupero';
 
 function inizia() {
   // Tutto quello che segue avviene dentro il tocco: su iPhone sblocca voce e microfono.
@@ -270,12 +281,13 @@ function inizia() {
   if (pref.comandi && V.ascolto.disponibile) V.avviaAscolto(comando);
   schermoAcceso(true);
   Object.assign(A, {
-    attivo: true, percorso: costruisciPercorso(), i: 0, t: 0, pausa: false,
-    tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0, figuraId: '', domandaFatta: false, termina: 0, cache: {},
+    attivo: true, percorso: costruisciPercorso(), i: 0, t: 0, t0: Date.now(), pausa: false,
+    tempoAttivo: 0, ripetizioni: 0, serieFatte: 0, ripSerie: 0, figuraId: '', termina: 0, cache: {},
   });
+  testo($('btn-termina'), 'Termina');
   document.body.classList.remove('in-pausa');
   mostra('allenamento');
-  entra(true);
+  entra();
   anima(passo);
   aggiornaAscoltoUI();
 }
@@ -290,49 +302,62 @@ function figuraPer(es, d = 0) {
 
 function annuncia(t) { testo($('annuncio'), t); }
 
-function entra(primo = false) {
+function impostaRighe(righe) {
+  const ul = $('all-righe');
+  svuota(ul);
+  for (const r of righe) ul.append(h('li', {}, r));
+}
+
+function entra() {
   const s = seg();
   A.t = 0;
+  A.t0 = Date.now();
   A.cache = {};
   A.ripSerie = 0;
   const es = ESERCIZI[s.es];
   impostaFase(s.tipo);
-  $('domanda').hidden = true;
-  V.annullaDomanda();
-  $('btn-piu').hidden = s.tipo !== 'recupero';
-  testo($('btn-salta'), s.tipo === 'recupero' ? 'Salta' : s.tipo === 'prep' ? 'Parti subito' : 'Salta la serie');
+  $('all-pannello').dataset.tipo = s.tipo;
+  impostaRighe([]);
+  testo($('all-esercizio'), es.nome);
+  testo($('all-indicazione'), '');
 
-  if (s.tipo === 'prep') {
+  // Quali pulsanti servono in questa fase.
+  const attesa = inAttesa(s);
+  $('btn-inizia-serie').hidden = !attesa;
+  $('btn-pausa').hidden = attesa;
+  $('btn-salta').hidden = s.tipo === 'recupero';
+  testo($('btn-salta'), s.tipo === 'prepara' ? 'Salta esercizio' : 'Salta la serie');
+
+  if (s.tipo === 'prepara') {
+    figuraPer(es, es.miniatura);
+    testo($('all-serie'), `Esercizio ${s.es + 1} di ${ESERCIZI.length}`);
+    testo($('all-numero'), '');
+    testo($('all-fase'), 'Prepara l’attrezzo');
+    testo($('all-conta'), '');
+    testo($('all-indicazione'), 'Quando sei pronto, tocca «Inizia la serie» o di’ «pronto».');
+    impostaRighe(es.preparazione);
+    V.parla('prep_' + es.id);
+    annuncia(`${es.nome}: prepara l'attrezzo.`);
+  } else if (s.tipo === 'conto') {
     figuraPer(es, 0);
-    testo($('all-esercizio'), es.nome);
-    testo($('all-serie'), `Serie 1 di ${PROGRAMMA.serie}`);
+    testo($('all-serie'), `Serie ${s.serie} di ${PROGRAMMA.serie}`);
     testo($('all-indicazione'), es.indicazioni[0]);
-    V.parla(primo ? `Si comincia. ${es.voce}. In posizione.` : `${es.voce}. In posizione.`, { interrompi: !primo });
-    annuncia(`${es.nome}: preparati.`);
+    V.parla('n' + PROGRAMMA.conto);
+    annuncia(`Serie ${s.serie} di ${PROGRAMMA.serie}: parto tra ${PROGRAMMA.conto} secondi.`);
   } else if (s.tipo === 'serie') {
     figuraPer(es, 0);
-    testo($('all-esercizio'), es.nome);
     testo($('all-serie'), `Serie ${s.serie} di ${PROGRAMMA.serie}`);
     testo($('all-indicazione'), es.indicazioni[0]);
     costruisciTacche();
-    V.parla('Via!', { interrompi: true });
+    V.parla('via');
     annuncia(`Serie ${s.serie} di ${PROGRAMMA.serie}: via.`);
   } else if (s.tipo === 'recupero') {
-    const pr = ESERCIZI[s.prossimo.es];
-    figuraPer(pr, pr.miniatura);
-    testo($('all-esercizio'), 'Recupero');
+    figuraPer(es, es.miniatura);
     testo($('all-serie'), `${es.nome}: serie ${s.serie} di ${PROGRAMMA.serie} fatta`);
-    testo($('all-indicazione'), `Prossimo: ${pr.nome}, serie ${s.prossimo.serie} di ${PROGRAMMA.serie}.`);
-    const poi = s.prossimo.es !== s.es ? ` Poi: ${pr.voce}.` : '';
-    if (!A.domandaFatta) {
-      A.domandaFatta = true;
-      V.parla(`Recupero, ${numero(s.durata)} secondi.${poi} Come va? Vuoi più recupero?`);
-      $('domanda').hidden = false;
-      V.chiedi(rispostaDomanda, 8000);
-    } else {
-      V.parla(`Recupero, ${numero(s.durata)} secondi.${poi}`);
-    }
-    annuncia(`Recupero di ${s.durata} secondi. Prossimo: ${pr.nome}.`);
+    testo($('all-indicazione'), `Prossima: serie ${s.serie + 1} di ${PROGRAMMA.serie}. Ricordati:`);
+    impostaRighe(es.indicazioni);
+    V.parla(RECUPERO_FRASI[(A.serieFatte - 1 + RECUPERO_FRASI.length) % RECUPERO_FRASI.length]);
+    annuncia(`Recupero consigliato: ${s.durata} secondi. Quando sei pronto, inizia la serie.`);
   }
   aggiornaPausaUI();
 }
@@ -348,10 +373,12 @@ function passo(dt) {
   const s = seg();
   if (!A.pausa) {
     const prima = A.t;
-    A.t += dt;
     A.tempoAttivo += dt;
-    eventi(s, prima, A.t);
-    if (A.t >= s.durata) { avanza(); return; }
+    if (s.tipo === 'recupero') A.t = (Date.now() - A.t0) / 1000; // a orologio: non si ferma a schermo spento
+    else if (s.tipo !== 'prepara') A.t += dt;
+    if (s.tipo !== 'prepara') eventi(s, prima, A.t);
+    if (s.tipo === 'conto' && A.t >= s.durata) { avanza(); return; }
+    if (s.tipo === 'serie' && A.t >= s.durata + s.coda) { avanza(); return; }
   }
   disegna(seg());
 }
@@ -359,31 +386,28 @@ function passo(dt) {
 function eventi(s, prima, ora) {
   const passato = (x) => prima < x && ora >= x;
   const es = ESERCIZI[s.es];
-  if (s.tipo === 'prep') {
-    for (const n of [3, 2, 1]) if (passato(s.durata - n)) V.parla(numero(n), { interrompi: true });
+  if (s.tipo === 'conto') {
+    for (let n = PROGRAMMA.conto - 1; n >= 1; n--) if (passato(PROGRAMMA.conto - n)) V.parla('n' + n);
   } else if (s.tipo === 'serie') {
     const c = ciclo(es);
-    for (let k = 1; k <= PROGRAMMA.ripetizioni; k++) {
-      if (!passato(k * c)) continue;
-      A.ripSerie = k;
-      A.ripetizioni++;
-      const tot = PROGRAMMA.ripetizioni;
-      let frase = numero(k) + (k === tot ? '!' : '.');
-      if (k === tot) frase += ' ' + scegli(FINE_SERIE, A.serieFatte);
-      else if (k === tot - 1) frase += ' Ancora una.';
-      else if (k === Math.floor(tot / 2)) frase += ' ' + scegli(META_SERIE, A.serieFatte);
-      else if (k === 2 || k === 5) {
-        const ind = es.indicazioni[(k === 2 ? 1 : 2) % es.indicazioni.length];
-        frase += ' ' + ind + '.';
-        testo($('all-indicazione'), ind);
+    const tot = PROGRAMMA.ripetizioni;
+    for (let k = 1; k <= tot; k++) {
+      if (passato(k * c)) {
+        A.ripSerie = k;
+        A.ripetizioni++;
+        if (k === tot) A.serieFatte++;
+        // Durante la serie la voce dice quasi solo il numero: il resto va nel recupero.
+        if (k <= 20) V.parla('n' + k);
       }
-      V.parla(frase, { interrompi: true });
-      if (k === tot) A.serieFatte++;
+      // Due frasi brevi per serie, nel respiro tra un numero e l'altro.
+      if (k === Math.floor(tot / 2) && passato(k * c + 0.9)) V.parla(scegli(META_SERIE, A.serieFatte));
+      if (k === tot - 1 && passato(k * c + 0.9)) V.parla('ancora');
     }
   } else if (s.tipo === 'recupero') {
-    const stessa = s.prossimo.es === s.es;
-    if (s.durata >= 15 && passato(s.durata - 10)) V.parla('Dieci secondi.');
-    if (stessa) for (const n of [3, 2, 1]) if (passato(s.durata - n)) V.parla(numero(n), { interrompi: true });
+    if (passato(s.durata)) {
+      V.parla('rec_finito');
+      annuncia('Recupero finito. Quando sei pronto, inizia la serie.');
+    }
   }
 }
 
@@ -393,11 +417,15 @@ function avanza() {
   entra();
 }
 
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
 function disegna(s) {
   const es = ESERCIZI[s.es];
   const C = A.cache;
-  const resto = Math.max(0, s.durata - A.t);
-  if (s.tipo === 'prep') {
+  if (s.tipo === 'prepara') {
+    testo($('all-fase'), 'Prepara l’attrezzo');
+  } else if (s.tipo === 'conto') {
+    const resto = Math.max(0, s.durata - A.t);
     if (C.n !== Math.ceil(resto)) { C.n = Math.ceil(resto); testo($('all-numero'), C.n); testo($('all-conta'), C.n === 1 ? '1 secondo' : `${C.n} secondi`); }
     testo($('all-fase'), A.pausa ? 'In pausa' : 'Preparati');
     $('all-barra').style.transform = `scaleX(${(A.t / s.durata).toFixed(4)})`;
@@ -414,24 +442,33 @@ function disegna(s) {
       const t = $('all-tacche').children;
       for (let i = 0; i < t.length; i++) t[i].classList.toggle('fatta', i < fatte);
     }
-    testo($('all-fase'), A.pausa ? 'In pausa' : es.fasi[p.fase]);
+    testo($('all-fase'), A.pausa ? 'In pausa' : A.t >= s.durata ? 'Serie finita' : p.ferma ? 'Fermo' : es.fasi[p.fase]);
     // La barra si riempie nella prima fase e si svuota nel ritorno: segue il movimento, a tempo.
-    const v = p.fase === 0 ? p.s : 1 - p.s;
+    const v = A.t >= s.durata ? 0 : p.fase === 0 ? p.s : 1 - p.s;
     $('all-barra').style.transform = `scaleX(${v.toFixed(4)})`;
   } else if (s.tipo === 'recupero') {
-    if (C.n !== Math.ceil(resto)) { C.n = Math.ceil(resto); testo($('all-numero'), C.n); testo($('all-conta'), C.n === 1 ? '1 secondo' : `${C.n} secondi`); }
-    testo($('all-fase'), A.pausa ? 'In pausa' : 'Recupero');
-    $('all-barra').style.transform = `scaleX(${(resto / s.durata).toFixed(4)})`;
+    const resto = s.durata - A.t;
+    if (resto > 0) {
+      const n = Math.ceil(resto);
+      if (C.n !== n) { C.n = n; testo($('all-numero'), n); testo($('all-conta'), n === 1 ? '1 secondo' : `${n} secondi`); }
+      testo($('all-fase'), 'Recupero');
+      $('all-barra').style.transform = `scaleX(${(resto / s.durata).toFixed(4)})`;
+    } else {
+      const sec = Math.floor(A.t);
+      if (C.n !== 'x' + sec) { C.n = 'x' + sec; testo($('all-numero'), sec); testo($('all-conta'), `Recuperi da ${mmss(sec)}`); }
+      testo($('all-fase'), 'Quando sei pronto');
+      $('all-barra').style.transform = 'scaleX(0)';
+    }
   }
 }
 
 function pausa(on, { muta = false } = {}) {
   if (!A.attivo || A.pausa === on) return;
+  if (inAttesa(seg())) return; // niente timer da fermare
   A.pausa = on;
   aggiornaPausaUI();
   if (muta) return;
-  if (on) V.parla('Pausa. Quando vuoi, di\' riprendi, oppure tocca il pulsante.', { interrompi: true });
-  else V.parla('Si riparte.', { interrompi: true });
+  V.parla(on ? 'pausa' : 'riprendi');
 }
 
 function aggiornaPausaUI() {
@@ -441,41 +478,35 @@ function aggiornaPausaUI() {
   b.setAttribute('aria-pressed', String(A.pausa));
 }
 
-function salta() {
+// «Inizia la serie»: da «prepara» o da «recupero» si passa al conto alla rovescia.
+function iniziaSerie() {
   if (!A.attivo) return;
-  V.parla('Avanti.', { interrompi: true });
-  if (A.pausa) { A.pausa = false; aggiornaPausaUI(); }
+  const s = seg();
+  if (!inAttesa(s)) return;
   avanza();
 }
 
-function aggiungiRecupero(daVoce) {
+function vaiA(indice) {
+  if (A.pausa) { A.pausa = false; aggiornaPausaUI(); }
+  if (indice < 0 || indice >= A.percorso.length) { concludi(true); return; }
+  A.i = indice;
+  entra();
+}
+
+function salta() {
+  if (!A.attivo) return;
   const s = seg();
-  if (!A.attivo || s.tipo !== 'recupero') return;
-  s.durata += PROGRAMMA.recuperoExtra;
-  A.cache = {};
-  V.parla(daVoce ? `Va bene, ${numero(PROGRAMMA.recuperoExtra)} secondi in più.` : `${numero(PROGRAMMA.recuperoExtra)} secondi in più.`, { interrompi: true });
+  if (s.tipo === 'recupero') { iniziaSerie(); return; }
+  const dopo = A.percorso.findIndex((x, j) => j > A.i && (s.tipo === 'prepara' ? x.tipo === 'prepara' : x.tipo === 'recupero' || x.tipo === 'prepara'));
+  vaiA(dopo);
 }
 
-function rispostaDomanda(r) {
-  $('domanda').hidden = true;
+function comando(c) {
   if (!A.attivo) return;
-  if (r === 'si') aggiungiRecupero(true);
-  else if (r === 'no') V.parla('D\'accordo, si riparte tra poco.', { interrompi: true });
-  if (r) mostraCapito(r === 'si' ? 'sì' : 'no');
-}
-
-function comando(c, frase) {
-  if (!A.attivo) return;
-  mostraCapito(frase);
   if (c === 'pausa') pausa(true);
   else if (c === 'riprendi') pausa(false);
+  else if (c === 'via') { if (A.pausa) pausa(false); else iniziaSerie(); }
   else if (c === 'avanti') salta();
-}
-
-function mostraCapito(frase) {
-  const q = $('all-capito');
-  testo(q, frase);
-  q.hidden = false;
 }
 
 function concludi(completo) {
@@ -489,7 +520,7 @@ function concludi(completo) {
   mostra('fine');
   const tot = PROGRAMMA.serie * PROGRAMMA.ripetizioni * ESERCIZI.length;
   const sec = Math.round(A.tempoAttivo);
-  testo($('fine-tempo'), `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+  testo($('fine-tempo'), mmss(sec));
   testo($('fine-rip'), String(A.ripetizioni));
   testo($('fine-serie'), `${A.serieFatte} di ${PROGRAMMA.serie * ESERCIZI.length}`);
   const tutto = completo && A.ripetizioni >= tot;
@@ -497,9 +528,7 @@ function concludi(completo) {
   testo($('fine-frase'), tutto
     ? 'Hai completato tutte le serie, con il ritmo giusto. La costanza conta più del carico: ci vediamo al prossimo allenamento.'
     : 'Anche un allenamento breve conta. La prossima volta proviamo ad arrivare in fondo, con calma.');
-  V.parla(tutto
-    ? `Allenamento finito! Hai fatto ${A.ripetizioni} ripetizioni. Ottimo lavoro, ci vediamo alla prossima.`
-    : `Allenamento terminato. Hai fatto ${A.ripetizioni} ripetizioni. Va bene così.`, { interrompi: true });
+  V.parla(tutto ? 'fine_ok' : 'fine_parziale');
   $('fine-titolo').focus({ preventScroll: true });
 }
 
@@ -518,13 +547,18 @@ function aggiornaAscoltoUI() {
   const riga = $('riga-ascolto');
   let t, st;
   if (!a.disponibile) { t = 'Comandi vocali non disponibili qui: usa i pulsanti.'; st = 'spento'; }
-  else if (a.bloccato) { t = `Microfono non consentito (${a.errore}). Tocca il microfono per riprovare.`; st = 'errore'; }
-  else if (!a.voluto) { t = 'Comandi vocali spenti.'; st = 'spento'; }
-  else if (V.voce.parlando) { t = 'Parlo io, poi ti ascolto.'; st = 'attesa'; }
-  else if (a.attivo) { t = a.modo === 'domanda' ? 'Ti ascolto: rispondi sì o no.' : 'Ti ascolto…'; st = 'ascolto'; }
-  else { t = 'Riattivo l\'ascolto…'; st = 'attesa'; }
+  else if (!a.voluto) { t = 'Microfono spento'; st = 'spento'; }
+  else if (a.bloccato) { t = `Microfono bloccato (${a.errore || 'errore'})`; st = 'errore'; }
+  else if (a.attivo && V.voce.parlando) { t = 'Parlo io: ti ascolto dopo'; st = 'attesa'; }
+  else if (a.attivo) { t = 'Ti ascolto'; st = 'ascolto'; }
+  else if (a.serveTocco) { t = 'Microfono fermo'; st = 'errore'; }
+  else { t = 'Riattivo il microfono…'; st = 'attesa'; }
   testo(el, t);
   riga.dataset.stato = st;
+  const frase = a.parziale || a.ultimaFrase;
+  $('all-capito-riga').hidden = !(a.voluto && frase);
+  if (frase) testo($('all-capito'), frase);
+  $('fascia-mic').hidden = !(A.attivo && a.disponibile && pref.comandi && a.voluto && a.serveTocco);
   const mic = $('btn-microfono');
   mic.setAttribute('aria-pressed', String(!!a.voluto));
   mic.disabled = !a.disponibile;
@@ -538,13 +572,19 @@ function standalone() {
 
 function righeDiagnostica() {
   const sn = (b) => (b ? 'Sì' : 'No');
+  const a = V.ascolto;
   const voci = V.voce.vociItaliane.map((v) => `${v.name} (${v.lang}${v.localService ? ', sul dispositivo' : ''})`);
+  const stato = [a.voluto ? 'voluto' : 'non voluto', a.attivo ? 'attivo' : 'non attivo', a.bloccato ? 'bloccato' : '', a.serveTocco ? 'serve un tocco' : ''].filter(Boolean).join(', ');
   return [
-    ['Sintesi vocale', sn(V.voce.disponibile)],
+    ['Sintesi vocale', sn(V.voce.sintesi)],
     ['Voci italiane trovate', voci.length ? `${voci.length}: ${voci.join('; ')}` : 'Nessuna (può comparire dopo il primo tocco su «Prova la voce»)'],
     ['Voce scelta', V.voce.scelta ? V.voce.scelta.name : 'Quella predefinita del sistema'],
-    ['Riconoscimento vocale', V.ascolto.disponibile ? `Sì (${V.ascolto.nome})` : 'No'],
-    ['Ultimo tentativo di ascolto', V.ascolto.ultimoEsito + (V.ascolto.errore ? ` [codice: ${V.ascolto.errore}]` : '')],
+    ['Clip registrate', V.clip.caricato ? `${V.clip.chiavi.size} su ${Object.keys(FRASI).length}` : 'Elenco in caricamento'],
+    ['Ultima frase detta', V.voce.ultimaChiave ? `${V.voce.ultimaChiave} (${V.voce.ultimaVia === 'clip' ? 'clip registrata' : 'voce di sistema'})` : 'Nessuna'],
+    ['Riconoscimento vocale', a.disponibile ? `Sì (${a.nome})` : 'No'],
+    ['Stato del microfono', stato || 'Mai avviato'],
+    ['Ultimo errore del microfono', a.errore || 'Nessuno'],
+    ['Ultima frase capita', a.ultimaFrase || 'Nessuna'],
     ['Wake Lock (schermo acceso)', schermo.disponibile ? `Sì (${schermo.esito})` : 'No'],
     ['Contesto sicuro', sn(globalThis.isSecureContext)],
     ['Modalità installata', sn(standalone())],
@@ -556,11 +596,16 @@ function disegnaDiagnostica() {
   const dl = $('diag-elenco');
   svuota(dl);
   for (const [k, v] of righeDiagnostica()) {
-    const no = k !== 'Modalità installata' && (v === 'No' || v.startsWith('No ') || v.startsWith('Nessuna'));
+    const no = ['Sintesi vocale', 'Riconoscimento vocale', 'Voci italiane trovate'].includes(k) && (v === 'No' || v.startsWith('Nessuna'));
     dl.append(h('div', { class: 'diag-riga' + (no ? ' diag-no' : '') }, h('dt', {}, k), h('dd', {}, v)));
   }
   const a = V.ascolto;
   testo($('diag-ascolto-live'), a.voluto || a.parziale ? `Sento: ${a.parziale || '…'}` : a.ultimaFrase ? `Ultima frase capita: «${a.ultimaFrase}»` : '');
+  const reg = $('diag-registro');
+  svuota(reg);
+  const righe = V.righeRegistro();
+  if (!righe.length) reg.append(h('li', { class: 'diag-vuoto' }, 'Nessun evento ancora.'));
+  for (const r of righe) reg.append(h('li', {}, r));
 }
 
 let provaAscoltoTimer = 0;
@@ -573,26 +618,52 @@ function provaAscolto() {
     V.fermaAscolto();
     testo($('diag-prova-ascolto'), 'Prova l\'ascolto');
     disegnaDiagnostica();
-  }, 6000);
+  }, 8000);
   disegnaDiagnostica();
 }
 
+function testoDiagnostica() {
+  const righe = righeDiagnostica().map(([k, v]) => `${k}: ${v}`);
+  righe.push('', 'Ultimi eventi del microfono (il più recente per primo):');
+  const reg = V.righeRegistro();
+  righe.push(...(reg.length ? reg : ['(nessuno)']));
+  return righe.join('\n');
+}
+
 async function copiaDiagnostica() {
-  const t = righeDiagnostica().map(([k, v]) => `${k}: ${v}`).join('\n');
+  const t = testoDiagnostica();
   const b = $('diag-copia');
+  const area = $('diag-testo');
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(t);
-    testo(b, 'Copiato');
-  } catch {
-    testo(b, 'Copia non riuscita: fai uno screenshot');
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); ok = true; }
+  } catch { ok = false; }
+  if (ok) { area.hidden = true; testo(b, 'Copiato'); }
+  else {
+    // Ripiego: testo già selezionato, da copiare a mano (tieni premuto, «Copia»).
+    area.hidden = false;
+    area.value = t;
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, t.length);
+    let fatto = false;
+    try { fatto = document.execCommand('copy'); } catch { fatto = false; }
+    testo(b, fatto ? 'Copiato' : 'Seleziona il testo e copialo');
   }
-  setTimeout(() => testo(b, 'Copia il resoconto'), 2500);
+  setTimeout(() => testo(b, 'Copia diagnostica'), 3000);
+}
+
+function apriDiagnostica() {
+  mostra('home');
+  const d = $('diagnostica');
+  d.open = true;
+  V.ricaricaVoci();
+  disegnaDiagnostica();
+  d.scrollIntoView({ block: 'start' });
 }
 
 // ---------- Collegamenti ----------
 function collega() {
-  testo($('btn-piu'), `+${PROGRAMMA.recuperoExtra} s`);
-  testo($('btn-si'), `Sì, ancora ${PROGRAMMA.recuperoExtra} s`);
   $('btn-inizia-home').addEventListener('click', inizia);
   $('btn-inizia-det').addEventListener('click', () => { ferma(animaDettaglio); inizia(); });
   $('det-indietro').addEventListener('click', () => { ferma(animaDettaglio); mostra('home'); });
@@ -603,34 +674,38 @@ function collega() {
     anima(animaDettaglio);
   });
 
-  $('pref-voce').addEventListener('change', (e) => { impostaPrefVoce(e.target.checked); if (e.target.checked) { V.sblocca(); V.parla('Voce attiva.'); } });
+  $('pref-voce').addEventListener('change', (e) => { impostaPrefVoce(e.target.checked); if (e.target.checked) { V.sblocca(); V.parla('voce_attiva'); } });
   const pc = $('pref-comandi');
   pc.checked = pref.comandi;
   pc.disabled = !V.ascolto.disponibile;
   if (!V.ascolto.disponibile) testo($('pref-comandi-nota'), 'Non disponibili in questo browser');
   pc.addEventListener('change', (e) => { pref.comandi = e.target.checked; });
 
-  $('btn-voce').addEventListener('click', () => impostaPrefVoce(!pref.voce));
+  $('btn-voce').addEventListener('click', () => { V.sblocca(); impostaPrefVoce(!pref.voce); });
   $('btn-microfono').addEventListener('click', () => {
     if (V.ascolto.voluto) { V.fermaAscolto(); pref.comandi = false; }
     else { pref.comandi = true; V.avviaAscolto(comando); }
     $('pref-comandi').checked = pref.comandi;
     aggiornaAscoltoUI();
   });
+  $('fascia-mic').addEventListener('click', () => { V.sblocca(); V.avviaAscolto(comando); aggiornaAscoltoUI(); });
   $('btn-pausa').addEventListener('click', () => pausa(!A.pausa));
   $('btn-salta').addEventListener('click', salta);
+  $('btn-inizia-serie').addEventListener('click', () => {
+    // Dentro il tocco: se il microfono si era spento, qui si può riaccendere.
+    if (pref.comandi && V.ascolto.disponibile) V.avviaAscolto(comando);
+    iniziaSerie();
+  });
   $('btn-termina').addEventListener('click', termina);
-  $('btn-piu').addEventListener('click', () => aggiungiRecupero(false));
-  $('btn-si').addEventListener('click', () => { V.annullaDomanda(); rispostaDomanda('si'); });
-  $('btn-no').addEventListener('click', () => { V.annullaDomanda(); rispostaDomanda('no'); });
   $('btn-torna').addEventListener('click', () => mostra('home'));
+  $('btn-diag-fine').addEventListener('click', apriDiagnostica);
 
   $('diagnostica').addEventListener('toggle', () => { if ($('diagnostica').open) { V.ricaricaVoci(); disegnaDiagnostica(); } });
   $('diag-prova-voce').addEventListener('click', () => {
     V.sblocca();
     const prima = V.voce.attiva;
     V.impostaVoce(true);
-    V.parla('Ciao! Sono la voce del tuo allenamento. Mi senti bene?', { interrompi: true });
+    V.parla('prova');
     if (!prima) setTimeout(() => V.impostaVoce(pref.voce), 5000);
     setTimeout(disegnaDiagnostica, 400);
   });
@@ -641,7 +716,7 @@ function collega() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { if (schermo.voluto) schermoAcceso(true); }
-    else if (A.attivo && !A.pausa) pausa(true, { muta: true });
+    else if (A.attivo && !A.pausa && !inAttesa(seg())) pausa(true, { muta: true });
   });
 
   document.addEventListener('keydown', (e) => {

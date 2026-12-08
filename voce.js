@@ -1,7 +1,10 @@
-// Voce che parla (speechSynthesis) e voce che ascolta (SpeechRecognition).
-// Regola centrale: mentre l'app parla l'ascolto è sospeso, così non sente se stessa;
-// riparte da solo quando la voce tace. Nessuna di queste funzioni è indispensabile:
-// se il browser non le ha, l'allenamento va avanti con i pulsanti.
+// Voce che parla (clip registrate, con la sintesi di sistema come riserva)
+// e voce che ascolta (SpeechRecognition).
+// Regola centrale dell'ascolto: il microfono resta acceso anche mentre l'app parla; quello che
+// arriva mentre parla (e subito dopo, e se somiglia a quello che ha appena detto) viene scartato.
+// Nessuna di queste funzioni è indispensabile: se il browser non le ha, l'allenamento va avanti con i pulsanti.
+
+import { FRASI } from './frasi.js';
 
 const synth = 'speechSynthesis' in globalThis ? globalThis.speechSynthesis : null;
 const Utter = globalThis.SpeechSynthesisUtterance || null;
@@ -11,16 +14,40 @@ const osservatori = new Set();
 export function osserva(fn) { osservatori.add(fn); return () => osservatori.delete(fn); }
 function notifica() { for (const fn of osservatori) { try { fn(); } catch { /* un osservatore rotto non ferma gli altri */ } } }
 
+const ora = () => {
+  const d = new Date();
+  const p = (n, l = 2) => String(n).padStart(l, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+};
+
 // ---------- Voce che parla ----------
 
 export const voce = {
-  disponibile: !!(synth && Utter),
+  sintesi: !!(synth && Utter),
+  disponibile: !!(synth && Utter) || typeof Audio !== 'undefined',
   attiva: true,
   parlando: false,
   fineParlato: 0,
   vociItaliane: [],
   scelta: null,
+  ultimaChiave: '',
+  ultimaVia: '', // 'clip' o 'sintesi'
 };
+
+// Clip registrate: audio/elenco.json contiene le chiavi per cui esiste audio/<chiave>.mp3.
+export const clip = { chiavi: new Set(), caricato: false };
+try {
+  fetch(new URL('audio/elenco.json', import.meta.url), { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : []))
+    .then((a) => { if (Array.isArray(a)) for (const k of a) clip.chiavi.add(String(k)); })
+    .catch(() => { /* senza elenco, parla la sintesi */ })
+    .finally(() => { clip.caricato = true; notifica(); });
+} catch { clip.caricato = true; }
+
+const audio = typeof Audio !== 'undefined' ? new Audio() : null;
+if (audio) { audio.preload = 'auto'; audio.setAttribute('playsinline', ''); }
+// WAV vuoto: serve a «sbloccare» l'elemento audio dentro il primo tocco, come vuole iOS.
+const SILENZIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
 function caricaVoci() {
   if (!synth) return;
@@ -30,7 +57,8 @@ function caricaVoci() {
   // Le voci «giocattolo» di Apple (Eddy, Flo, Grandma, Rocko…) suonano robotiche: vanno in fondo.
   const giocattolo = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|nonna|nonno)\b/i;
   const punti = (v) => (/^it[-_]IT$/i.test(v.lang) ? 4 : 0)
-    + (/enhanced|premium|avanzat|migliorat|neural|natural/i.test(v.name) ? 3 : 0)
+    + (/premium|enhanced|migliorata|siri/i.test(v.name) ? 10 : 0)
+    + (/neural|natural|avanzat/i.test(v.name) ? 3 : 0)
     + (/alice|federica|luca|paola|emma|google/i.test(v.name) ? 2 : 0)
     + (v.localService ? 1 : 0)
     - (giocattolo.test(v.name) ? 10 : 0);
@@ -44,9 +72,16 @@ if (synth) {
 }
 export function ricaricaVoci() { caricaVoci(); }
 
-// Da chiamare dentro un tocco: su iPhone la voce parte solo dopo un gesto dell'utente.
+// Da chiamare dentro un tocco: su iPhone voce e clip partono solo dopo un gesto dell'utente.
 export function sblocca() {
-  if (!voce.disponibile) return;
+  if (audio) {
+    try {
+      audio.src = SILENZIO;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => { /* pazienza */ });
+    } catch { /* niente */ }
+  }
+  if (!synth || !Utter) return;
   try {
     caricaVoci();
     const u = new Utter(' ');
@@ -56,55 +91,96 @@ export function sblocca() {
   } catch { /* niente voce: pazienza */ }
 }
 
-const inCorso = new Set();
+// Una sola frase alla volta: la nuova interrompe la precedente.
+let corrente = null;
+let ultimeParole = new Set();
 
-function aggiornaParlato() {
-  const p = inCorso.size > 0;
-  if (p === voce.parlando) return;
-  voce.parlando = p;
-  if (p) sospendiAscolto();
-  else { voce.fineParlato = Date.now(); riprendiAscolto(); }
-  notifica();
+const SENZA_ACCENTI = /[̀-ͯ]/g;
+function parole(t) {
+  return String(t).toLowerCase().normalize('NFD').replace(SENZA_ACCENTI, '')
+    .replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
 }
 
-// interrompi: taglia quello che sta dicendo (per conti a tempo). Altrimenti si mette in coda.
-export function parla(testo, { interrompi = false } = {}) {
-  if (!voce.disponibile || !voce.attiva || !testo) return;
+function chiudi(me) {
+  if (me.chiuso) return;
+  me.chiuso = true;
+  clearTimeout(me.t);
+  if (corrente === me) {
+    corrente = null;
+    voce.parlando = false;
+    voce.fineParlato = Date.now();
+    notifica();
+  }
+  me.risolvi();
+}
+
+function interrompi() {
+  const c = corrente;
+  if (!c) return;
+  if (audio) { try { audio.onended = null; audio.onerror = null; audio.pause(); } catch { /* niente */ } }
+  if (synth) { try { synth.cancel(); } catch { /* niente */ } }
+  chiudi(c);
+}
+
+function viaSintesi(me, testo) {
+  if (me.chiuso || corrente !== me) return;
+  voce.ultimaVia = 'sintesi';
+  if (!voce.sintesi) { chiudi(me); return; }
   try {
-    if (interrompi && (synth.speaking || synth.pending)) {
-      synth.cancel();
-      for (const vecchia of inCorso) clearTimeout(vecchia._t);
-      inCorso.clear();
-    }
-    const u = new Utter(String(testo));
+    const u = new Utter(testo);
     u.lang = 'it-IT';
     if (voce.scelta) u.voice = voce.scelta;
-    u.rate = 1.03;
-    const chiudi = () => {
-      if (!inCorso.has(u)) return;
-      inCorso.delete(u);
-      clearTimeout(u._t);
-      aggiornaParlato();
-    };
+    u.rate = 1;
+    u.pitch = 1;
+    clearTimeout(me.t);
     // Rete di sicurezza: alcuni browser non mandano «end». Prima dell'inizio aspetto di più.
-    u.onstart = () => { clearTimeout(u._t); u._t = setTimeout(chiudi, 1200 + String(testo).length * 100); };
-    u.onend = chiudi;
-    u.onerror = chiudi;
-    u._t = setTimeout(chiudi, 12000);
-    inCorso.add(u);
-    aggiornaParlato();
+    me.t = setTimeout(() => chiudi(me), 12000);
+    u.onstart = () => { clearTimeout(me.t); me.t = setTimeout(() => chiudi(me), 1500 + testo.length * 110); };
+    u.onend = () => chiudi(me);
+    u.onerror = () => chiudi(me);
     if (synth.paused) synth.resume();
     synth.speak(u);
-  } catch { /* la voce non è mai indispensabile */ }
+  } catch { chiudi(me); }
 }
 
-export function silenzio() {
-  if (!synth) return;
-  try { synth.cancel(); } catch { /* niente */ }
-  for (const u of inCorso) clearTimeout(u._t);
-  inCorso.clear();
-  aggiornaParlato();
+function viaClip(me, chiave, testo) {
+  voce.ultimaVia = 'clip';
+  clearTimeout(me.t);
+  me.t = setTimeout(() => chiudi(me), 20000);
+  const riserva = () => {
+    if (me.chiuso || corrente !== me) return;
+    audio.onended = null; audio.onerror = null;
+    viaSintesi(me, testo);
+  };
+  audio.onended = () => chiudi(me);
+  audio.onerror = riserva;
+  try {
+    audio.src = new URL(`audio/${chiave}.mp3`, import.meta.url).href;
+    const p = audio.play();
+    if (p && p.catch) p.catch(riserva);
+  } catch { riserva(); }
 }
+
+// parla('n3'): la chiave sta in frasi.js. Restituisce una promessa che si risolve a fine frase
+// (anche se la frase viene interrotta da un'altra).
+export function parla(chiave) {
+  const testo = FRASI[chiave];
+  if (!testo) { console.warn('Frase sconosciuta:', chiave); return Promise.resolve(); }
+  if (!voce.attiva || !voce.disponibile) return Promise.resolve();
+  interrompi();
+  return new Promise((risolvi) => {
+    const me = { chiave, risolvi, t: 0, chiuso: false };
+    corrente = me;
+    voce.parlando = true;
+    voce.ultimaChiave = chiave;
+    ultimeParole = new Set(parole(testo));
+    notifica();
+    if (audio && clip.chiavi.has(chiave)) viaClip(me, chiave, testo);
+    else viaSintesi(me, testo);
+  });
+}
+
+export function silenzio() { interrompi(); }
 
 export function impostaVoce(attiva) {
   voce.attiva = !!attiva;
@@ -119,87 +195,105 @@ export const ascolto = {
   nome: globalThis.SpeechRecognition ? 'SpeechRecognition' : globalThis.webkitSpeechRecognition ? 'webkitSpeechRecognition' : '',
   voluto: false,
   attivo: false,
-  bloccato: false,
+  bloccato: false, // permesso negato o microfono non disponibile
+  serveTocco: false, // il riavvio da solo non funziona: serve un tocco
   errore: '',
-  modo: 'comandi',
   parziale: '',
   ultimaFrase: '',
-  ultimoEsito: 'Nessun tentativo',
-  esiti: [],
+  registro: [], // gli ultimi eventi, il più recente per primo
 };
 
-let rec = null;
-let sessione = 0;
-const gestiti = new Set();
-let timerRiavvio = 0;
-let gestore = null;
-let domanda = null;
-let errori = 0;
+const REGISTRO_MAX = 30;
+const ANTIRIMBALZO = 1500;
+const CODA_ECO = 500;
+const ATTESE = [300, 1000, 3000];
 
-function esito(t) {
-  const ora = new Date().toLocaleTimeString('it-IT');
-  ascolto.ultimoEsito = `${t} (${ora})`;
-  ascolto.esiti.unshift(ascolto.ultimoEsito);
-  if (ascolto.esiti.length > 6) ascolto.esiti.length = 6;
+let rec = null;
+let gestore = null;
+let sessione = 0;
+let tentativi = 0;
+let timerRiavvio = 0;
+let avvioT = 0;
+let ultimoCambio = Date.now();
+const gestiti = new Set();
+const ultimoComando = {};
+
+function registra(tipo, testo = '', chiave = '') {
+  const prima = ascolto.registro[0];
+  if (chiave && prima && prima.chiave === chiave && prima.tipo === tipo) {
+    prima.testo = testo;
+    prima.ora = ora();
+    return;
+  }
+  ascolto.registro.unshift({ ora: ora(), tipo, testo, chiave });
+  if (ascolto.registro.length > REGISTRO_MAX) ascolto.registro.length = REGISTRO_MAX;
+}
+export function righeRegistro() {
+  return ascolto.registro.map((r) => `${r.ora} ${r.tipo}${r.testo ? ' ' + r.testo : ''}`);
 }
 
 const PAROLE = {
   pausa: ['pausa', 'fermati', 'ferma', 'stop', 'aspetta'],
-  riprendi: ['riprendi', 'continua', 'vai', 'riparti'],
+  riprendi: ['riprendi', 'continua', 'riparti'],
+  via: ['pronto', 'pronta', 'inizia', 'comincia', 'via', 'vai', 'partiamo'],
   avanti: ['avanti', 'salta', 'prossimo'],
-  si: ['si', 'certo', 'ok', 'okay', 'volentieri', 'magari'],
-  no: ['no'],
 };
-
-function parole(t) {
-  return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
-}
+const COMANDI = new Set(Object.values(PAROLE).flat());
 
 function interpreta(alternative) {
   for (const t of alternative) {
     const w = parole(t);
-    if (domanda) {
-      const iSi = w.findIndex((x) => PAROLE.si.includes(x));
-      const iNo = w.findIndex((x) => PAROLE.no.includes(x));
-      if (iSi >= 0 && (iNo < 0 || iSi < iNo)) return 'si';
-      if (iNo >= 0) return 'no';
-    }
-    for (const c of ['pausa', 'riprendi', 'avanti']) if (w.some((x) => PAROLE[c].includes(x))) return c;
+    for (const c of ['pausa', 'riprendi', 'via', 'avanti']) if (w.some((x) => PAROLE[c].includes(x))) return c;
   }
   return null;
 }
 
+// Somiglia a quello che l'app ha appena detto? Le parole dei comandi non contano: «pronto»
+// compare anche nelle frasi dell'app, ma se lo dici tu dopo la fine deve passare.
+function eco(w) {
+  return w.some((x) => x.length >= 3 && !COMANDI.has(x) && ultimeParole.has(x));
+}
+
 function crea() {
   rec = new SR();
+  const mio = rec;
   rec.lang = 'it-IT';
   rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 3;
   rec.onstart = () => {
+    if (rec !== mio) return;
     ascolto.attivo = true;
-    errori = 0;
+    ascolto.bloccato = false;
+    ascolto.serveTocco = false;
+    avvioT = Date.now();
+    ultimoCambio = avvioT;
     sessione++;
-    esito('Ascolto avviato');
+    gestiti.clear();
+    registra('start');
     notifica();
   };
   rec.onerror = (e) => {
+    if (rec !== mio) return;
     const c = (e && e.error) || 'sconosciuto';
-    if (c === 'aborted') return; // lo interrompo io quando parlo
-    if (c === 'no-speech') { esito('Nessuna voce sentita (no-speech)'); notifica(); return; }
+    registra('error', c);
+    if (c === 'aborted' || c === 'no-speech') { notifica(); return; }
     ascolto.errore = c;
-    esito('Errore: ' + c);
     if (c === 'not-allowed' || c === 'service-not-allowed' || c === 'audio-capture') {
       ascolto.bloccato = true;
-      ascolto.voluto = false;
-    } else {
-      errori++;
+      ascolto.serveTocco = true;
     }
     notifica();
   };
   rec.onend = () => {
+    if (rec !== mio) return;
     ascolto.attivo = false;
     ascolto.parziale = '';
+    ultimoCambio = Date.now();
+    registra('end');
+    // Una sessione che è durata un po' era sana: ricomincio da attese brevi.
+    if (avvioT && Date.now() - avvioT > 4000) tentativi = 0;
+    avvioT = 0;
     notifica();
     programma();
   };
@@ -207,111 +301,106 @@ function crea() {
 }
 
 function risultati(e) {
-  // Eco: quello che arriva mentre parlo, o subito dopo, è probabilmente la mia voce.
-  if (voce.parlando || Date.now() - voce.fineParlato < 400) return;
   for (let i = e.resultIndex; i < e.results.length; i++) {
     const r = e.results[i];
     const alt = [];
     for (let j = 0; j < r.length; j++) alt.push((r[j] && r[j].transcript) || '');
     const testo = (alt[0] || '').trim();
     if (!testo) continue;
+    const seg = sessione + ':' + i;
+    const w = parole(testo);
+    // Mentre l'app parla, e subito dopo, quello che arriva è quasi sempre la sua voce.
+    if (voce.parlando || Date.now() - voce.fineParlato < CODA_ECO) { registra('scartato', `${testo} (sto parlando)`, 's' + seg); continue; }
+    if (eco(w)) { registra('scartato', `${testo} (eco)`, 's' + seg); continue; }
+    tentativi = 0;
+    registra('result', (r.isFinal ? '' : '~') + testo, 'r' + seg);
     ascolto.parziale = testo;
-    if (r.isFinal) { ascolto.ultimaFrase = testo; esito('Capito: «' + testo + '»'); }
-    const chiave = sessione + ':' + i;
-    if (gestiti.has(chiave)) continue;
+    ascolto.ultimaFrase = testo;
     const c = interpreta(alt);
     if (!c) continue;
-    gestiti.add(chiave);
-    ascolto.ultimaFrase = testo;
-    if (c === 'si' || c === 'no') { if (domanda) chiudiDomanda(c); continue; }
+    const k = seg + ':' + c;
+    if (gestiti.has(k)) continue; // lo stesso comando nella stessa frase (provvisoria e finale)
+    gestiti.add(k);
+    const adesso = Date.now();
+    if (ultimoComando[c] && adesso - ultimoComando[c] < ANTIRIMBALZO) continue;
+    ultimoComando[c] = adesso;
+    registra('comando', c);
     if (gestore) { try { gestore(c, testo); } catch { /* niente */ } }
   }
   notifica();
 }
 
-function programma(ms) {
+function programma() {
   clearTimeout(timerRiavvio);
-  if (!ascolto.voluto || ascolto.bloccato || voce.parlando || ascolto.attivo) return;
-  if (errori > 6) {
-    ascolto.voluto = false;
-    esito('Troppi errori di fila: ascolto fermato');
-    notifica();
-    return;
-  }
-  const attesa = ms != null ? ms : errori ? Math.min(5000, 400 * 2 ** errori) : 250;
-  timerRiavvio = setTimeout(avviaOra, attesa);
+  if (!ascolto.voluto || ascolto.bloccato || ascolto.attivo) return;
+  const attesa = ATTESE[Math.min(tentativi, ATTESE.length - 1)];
+  tentativi++;
+  if (tentativi > ATTESE.length && !ascolto.serveTocco) { ascolto.serveTocco = true; notifica(); }
+  timerRiavvio = setTimeout(() => avviaOra(false), attesa);
 }
 
-function avviaOra() {
+function avviaOra(daTocco) {
   clearTimeout(timerRiavvio);
-  if (!rec || !ascolto.voluto || ascolto.bloccato || voce.parlando || ascolto.attivo) return;
+  if (!rec || !ascolto.voluto || ascolto.attivo) return;
+  if (ascolto.bloccato && !daTocco) return;
   try {
     rec.start();
-    ascolto.attivo = true;
   } catch (err) {
     const nome = (err && err.name) || String(err);
-    if (nome === 'InvalidStateError') ascolto.attivo = true; // era già partito
-    else { esito('Avvio rifiutato: ' + nome); errori++; programma(); }
+    if (nome === 'InvalidStateError') return; // era già partito: aspetto onstart
+    registra('error', 'start ' + nome);
+    ascolto.serveTocco = true;
+    notifica();
+    if (!daTocco) programma();
   }
-  notifica();
 }
 
-function sospendiAscolto() {
-  clearTimeout(timerRiavvio);
-  if (rec && ascolto.attivo) { try { rec.abort(); } catch { /* niente */ } }
+function scarta() {
+  if (!rec) return;
+  const vecchio = rec;
+  rec = null;
+  vecchio.onstart = vecchio.onerror = vecchio.onend = vecchio.onresult = null;
+  try { vecchio.abort(); } catch { /* niente */ }
 }
 
-function riprendiAscolto() {
-  if (domanda && !domanda.timer) domanda.timer = setTimeout(() => chiudiDomanda(null), domanda.ms);
-  programma(350);
-}
-
-// Va chiamata da un tocco la prima volta (permesso del microfono).
+// Va chiamata dentro un tocco: iOS lascia (ri)partire il riconoscimento solo così.
+// Se è già attivo non fa niente; se non lo è, lo riavvia da capo.
 export function avviaAscolto(fn) {
-  if (!SR) { esito('Riconoscimento vocale non presente in questo browser'); notifica(); return false; }
-  gestore = fn || null;
-  if (!rec) {
-    try { crea(); } catch (err) { esito('Impossibile creare il riconoscimento: ' + ((err && err.name) || err)); notifica(); return false; }
-  }
+  if (!SR) { registra('error', 'riconoscimento assente'); notifica(); return false; }
+  if (fn) gestore = fn;
   ascolto.voluto = true;
   ascolto.bloccato = false;
-  ascolto.errore = '';
-  errori = 0;
-  if (voce.parlando) { notifica(); return true; }
-  avviaOra();
+  ascolto.serveTocco = false;
+  tentativi = 0;
+  ultimoCambio = Date.now();
+  clearTimeout(timerRiavvio);
+  try {
+    if (!ascolto.attivo) {
+      if (rec) scarta();
+      crea();
+      avviaOra(true);
+    }
+  } catch (err) {
+    registra('error', 'creazione ' + ((err && err.name) || err));
+    ascolto.serveTocco = true;
+    ascolto.bloccato = true;
+    notifica();
+    return false;
+  }
+  notifica();
   return true;
 }
 
 export function fermaAscolto() {
   ascolto.voluto = false;
+  ascolto.serveTocco = false;
   clearTimeout(timerRiavvio);
-  annullaDomanda();
   if (rec && ascolto.attivo) { try { rec.abort(); } catch { /* niente */ } }
   notifica();
 }
 
-// Domanda sì/no: la risposta arriva a cb('si' | 'no' | null). Il tempo parte quando la voce tace.
-export function chiedi(cb, ms = 8000) {
-  annullaDomanda();
-  domanda = { cb, ms, timer: 0 };
-  ascolto.modo = 'domanda';
-  if (!voce.parlando) domanda.timer = setTimeout(() => chiudiDomanda(null), ms);
-  notifica();
-}
-
-function chiudiDomanda(r) {
-  const d = domanda;
-  if (!d) return;
-  domanda = null;
-  ascolto.modo = 'comandi';
-  clearTimeout(d.timer);
-  try { d.cb(r); } catch { /* niente */ }
-  notifica();
-}
-
-export function annullaDomanda() {
-  if (!domanda) return;
-  clearTimeout(domanda.timer);
-  domanda = null;
-  ascolto.modo = 'comandi';
-}
+// Se il microfono voluto resta spento per troppo, serve un tocco per ripartire.
+setInterval(() => {
+  if (!ascolto.voluto || ascolto.bloccato || ascolto.attivo || ascolto.serveTocco) return;
+  if (Date.now() - ultimoCambio > 6000) { ascolto.serveTocco = true; notifica(); }
+}, 1000);
